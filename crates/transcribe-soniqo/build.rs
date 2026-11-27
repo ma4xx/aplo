@@ -558,13 +558,17 @@ fn build_mlx_metallib() {
     assert_eq!(built_metallib, metallib);
 
     if let Some(target_dir) = profile_target_dir(&out_dir) {
-        let destination = target_dir.join("mlx.metallib");
-        copy_if_changed(&metallib, &destination).unwrap_or_else(|error| {
-            panic!(
-                "failed to copy Soniqo MLX metallib to {}: {error}",
-                destination.display()
-            )
-        });
+        for destination in [
+            target_dir.join("mlx.metallib"),
+            target_dir.join("deps").join("mlx.metallib"),
+        ] {
+            copy_if_changed(&metallib, &destination).unwrap_or_else(|error| {
+                panic!(
+                    "failed to copy Soniqo MLX metallib to {}: {error}",
+                    destination.display()
+                )
+            });
+        }
     }
 
     if let Some(destination) = desktop_resource_metallib_path() {

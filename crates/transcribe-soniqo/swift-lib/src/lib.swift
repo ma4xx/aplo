@@ -22,7 +22,81 @@ private enum SoniqoBridgeError: LocalizedError {
 private let soniqoFileTranscriptionSampleRate = 16_000
 private let parakeetBatchMinimumChunkSeconds = 20.0
 private let parakeetBatchMaximumChunkSeconds = 29.5
+private let qwen3BatchChunkSeconds = 600.0
+private let qwen3BatchChunkSearchExpandSeconds = 5.0
+private let qwen3BatchChunkEnergyWindowSeconds = 0.1
+private let qwen3BatchMaxTokensPerChunk = 8192
+private let qwen3BatchNoRepeatNgramSize = 6
 private let community1DiarizationRepo = Community1DiarizationPipeline.defaultModelId
+
+private let qwen3LanguageCodeToName: [String: String] = [
+  "ar": "Arabic",
+  "cs": "Czech",
+  "da": "Danish",
+  "de": "German",
+  "el": "Greek",
+  "en": "English",
+  "es": "Spanish",
+  "fa": "Persian",
+  "fi": "Finnish",
+  "fil": "Filipino",
+  "fr": "French",
+  "hi": "Hindi",
+  "hu": "Hungarian",
+  "id": "Indonesian",
+  "it": "Italian",
+  "ja": "Japanese",
+  "ko": "Korean",
+  "mk": "Macedonian",
+  "ms": "Malay",
+  "nl": "Dutch",
+  "pl": "Polish",
+  "pt": "Portuguese",
+  "ro": "Romanian",
+  "ru": "Russian",
+  "sv": "Swedish",
+  "th": "Thai",
+  "tl": "Filipino",
+  "tr": "Turkish",
+  "vi": "Vietnamese",
+  "yue": "Cantonese",
+  "zh": "Chinese",
+]
+
+private let qwen3LowercaseNameToCanonical: [String: String] = Dictionary(
+  qwen3LanguageCodeToName.values.map { ($0.lowercased(), $0) },
+  uniquingKeysWith: { first, _ in first }
+)
+
+private let qwen3NoSpaceLanguages: Set<String> = ["Chinese", "Cantonese", "Japanese"]
+
+private func normalizeQwen3Language(_ language: String?) -> String? {
+  guard let trimmed = language?.trimmingCharacters(in: .whitespacesAndNewlines), !trimmed.isEmpty
+  else {
+    return nil
+  }
+
+  let normalized = trimmed.lowercased().replacingOccurrences(of: "_", with: "-")
+  if let canonical = qwen3LowercaseNameToCanonical[normalized] {
+    return canonical
+  }
+
+  let subtags = normalized.split(separator: "-", maxSplits: 2, omittingEmptySubsequences: true)
+  if subtags.count >= 2, subtags[0] == "zh", subtags[1] == "yue" {
+    return "Cantonese"
+  }
+  if let primary = subtags.first, let mapped = qwen3LanguageCodeToName[String(primary)] {
+    return mapped
+  }
+
+  return trimmed
+}
+
+private func isLatinOrDigit(_ scalar: UnicodeScalar) -> Bool {
+  (scalar.value >= 0x30 && scalar.value <= 0x39)
+    || (scalar.value >= 0x41 && scalar.value <= 0x5A)
+    || (scalar.value >= 0x61 && scalar.value <= 0x7A)
+}
 
 private enum SpeechModelKind: String, CaseIterable {
   case parakeetStreaming = "soniqo-parakeet-streaming"
@@ -71,12 +145,23 @@ private enum SpeechModelKind: String, CaseIterable {
 
   var fileTranscriptionChunkSeconds: Double? {
     switch self {
-    case .parakeetStreaming, .qwen3Small, .qwen3Large:
+    case .parakeetStreaming:
       return nil
     case .parakeetBatch:
       return parakeetBatchMaximumChunkSeconds
     case .omnilingual:
       return 35
+    case .qwen3Small, .qwen3Large:
+      return qwen3BatchChunkSeconds
+    }
+  }
+
+  var usesLowEnergyChunking: Bool {
+    switch self {
+    case .qwen3Small, .qwen3Large:
+      return true
+    case .parakeetStreaming, .parakeetBatch, .omnilingual:
+      return false
     }
   }
 
@@ -373,7 +458,13 @@ private enum LoadedSpeechModel {
     case .omnilingual(let model):
       return try model.transcribeAudio(audio, sampleRate: sampleRate)
     case .qwen3(let model):
-      return model.transcribe(audio: audio, sampleRate: sampleRate, language: languageHint)
+      let qwen3Language = normalizeQwen3Language(languageHint)
+      let options = Qwen3DecodingOptions(
+        maxTokens: qwen3BatchMaxTokensPerChunk,
+        language: qwen3Language,
+        noRepeatNgramSize: qwen3BatchNoRepeatNgramSize
+      )
+      return model.transcribe(audio: audio, sampleRate: sampleRate, options: options)
     }
   }
 }
@@ -932,21 +1023,32 @@ private actor SoniqoBridge {
       )
     }
 
-    let chunkSampleCount = max(sampleRate, Int((Double(sampleRate) * chunkSeconds).rounded(.up)))
-    let minimumTrailingSamples =
-      kind.minimumFileTranscriptionChunkSeconds.map {
-        max(sampleRate, Int((Double(sampleRate) * $0).rounded(.up)))
-      } ?? 0
-    let maximumChunkSamples =
-      kind.maximumFileTranscriptionChunkSeconds.map {
-        max(chunkSampleCount, Int((Double(sampleRate) * $0).rounded(.up)))
-      } ?? chunkSampleCount
-    let ranges = fileTranscriptionChunkRanges(
-      sampleCount: audio.count,
-      preferredChunkSamples: chunkSampleCount,
-      minimumTrailingSamples: minimumTrailingSamples,
-      maximumChunkSamples: maximumChunkSamples
-    )
+    let ranges: [Range<Int>]
+    if kind.usesLowEnergyChunking {
+      ranges = lowEnergyFileTranscriptionChunkRanges(
+        audio: audio,
+        sampleRate: sampleRate,
+        preferredChunkSeconds: chunkSeconds,
+        searchExpandSeconds: qwen3BatchChunkSearchExpandSeconds,
+        energyWindowSeconds: qwen3BatchChunkEnergyWindowSeconds
+      )
+    } else {
+      let chunkSampleCount = max(sampleRate, Int((Double(sampleRate) * chunkSeconds).rounded(.up)))
+      let minimumTrailingSamples =
+        kind.minimumFileTranscriptionChunkSeconds.map {
+          max(sampleRate, Int((Double(sampleRate) * $0).rounded(.up)))
+        } ?? 0
+      let maximumChunkSamples =
+        kind.maximumFileTranscriptionChunkSeconds.map {
+          max(chunkSampleCount, Int((Double(sampleRate) * $0).rounded(.up)))
+        } ?? chunkSampleCount
+      ranges = fileTranscriptionChunkRanges(
+        sampleCount: audio.count,
+        preferredChunkSamples: chunkSampleCount,
+        minimumTrailingSamples: minimumTrailingSamples,
+        maximumChunkSamples: maximumChunkSamples
+      )
+    }
 
     guard ranges.count > 1 else {
       return try transcribeFileAudioChunk(
@@ -976,7 +1078,96 @@ private actor SoniqoBridge {
       }
     }
 
-    return chunks.joined(separator: " ")
+    return joinTranscriptChunks(chunks, kind: kind, language: language)
+  }
+
+  private func joinTranscriptChunks(
+    _ chunks: [String],
+    kind: SpeechModelKind,
+    language: String?
+  ) -> String {
+    guard kind == .qwen3Small || kind == .qwen3Large else {
+      return chunks.joined(separator: " ")
+    }
+
+    let cjkLanguage = normalizeQwen3Language(language).map { qwen3NoSpaceLanguages.contains($0) }
+      ?? false
+    guard cjkLanguage else {
+      return chunks.joined(separator: " ")
+    }
+
+    var combined = ""
+    for chunk in chunks {
+      if !combined.isEmpty,
+        let prevScalar = combined.unicodeScalars.last,
+        let nextScalar = chunk.unicodeScalars.first,
+        isLatinOrDigit(prevScalar) && isLatinOrDigit(nextScalar)
+      {
+        combined.append(" ")
+      }
+      combined.append(chunk)
+    }
+    return combined
+  }
+
+  private func lowEnergyFileTranscriptionChunkRanges(
+    audio: [Float],
+    sampleRate: Int,
+    preferredChunkSeconds: Double,
+    searchExpandSeconds: Double,
+    energyWindowSeconds: Double
+  ) -> [Range<Int>] {
+    let totalSamples = audio.count
+    let preferredChunkSamples = max(sampleRate, Int((Double(sampleRate) * preferredChunkSeconds).rounded()))
+    guard totalSamples > preferredChunkSamples else {
+      return [0..<totalSamples]
+    }
+
+    let searchSamples = max(0, Int((Double(sampleRate) * searchExpandSeconds).rounded()))
+    let windowSamples = max(1, Int((Double(sampleRate) * energyWindowSeconds).rounded()))
+    var ranges: [Range<Int>] = []
+    var start = 0
+
+    while start < totalSamples {
+      let targetEnd = start + preferredChunkSamples
+      if targetEnd + searchSamples >= totalSamples {
+        ranges.append(start..<totalSamples)
+        break
+      }
+
+      let searchStart = max(start + sampleRate, targetEnd - searchSamples)
+      let searchEnd = min(totalSamples, targetEnd + searchSamples)
+      let cut: Int
+
+      if searchEnd - searchStart > windowSamples {
+        var windowSum = 0.0
+        for i in searchStart..<(searchStart + windowSamples) {
+          let v = Double(audio[i])
+          windowSum += v * v
+        }
+        var bestSum = windowSum
+        var bestStart = searchStart
+
+        for i in (searchStart + windowSamples)..<searchEnd {
+          let addV = Double(audio[i])
+          let remV = Double(audio[i - windowSamples])
+          windowSum += addV * addV - remV * remV
+          let candidateStart = i - windowSamples + 1
+          if windowSum < bestSum {
+            bestSum = windowSum
+            bestStart = candidateStart
+          }
+        }
+        cut = max(start + sampleRate, bestStart + windowSamples / 2)
+      } else {
+        cut = min(totalSamples, targetEnd)
+      }
+
+      ranges.append(start..<cut)
+      start = cut
+    }
+
+    return ranges
   }
 
   private func transcribeFileAudioChunk(
