@@ -1,8 +1,19 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@tauri-apps/plugin-os", () => ({ platform: () => "macos" }));
+const osMocks = vi.hoisted(() => ({
+  platform: "macos",
+}));
 
-async function steps(flags: { accounts: boolean; imports: boolean }) {
+vi.mock("@tauri-apps/plugin-os", () => ({
+  platform: () => osMocks.platform,
+}));
+
+async function steps(flags: {
+  accounts: boolean;
+  imports: boolean;
+  platform?: string;
+}) {
+  osMocks.platform = flags.platform ?? "macos";
   vi.resetModules();
   vi.doMock("~/shared/features", () => ({
     ACCOUNTS_ENABLED: flags.accounts,
@@ -19,6 +30,7 @@ async function steps(flags: { accounts: boolean; imports: boolean }) {
 
 describe("onboarding steps", () => {
   afterEach(() => {
+    osMocks.platform = "macos";
     vi.doUnmock("~/shared/features");
     vi.resetModules();
   });
@@ -26,6 +38,9 @@ describe("onboarding steps", () => {
   it("skips sign-in and meeting-history import while those are off", async () => {
     expect(await steps({ accounts: false, imports: false })).toEqual([
       "permissions",
+      "transcription",
+      "trial",
+      "assistant",
       "calendar",
       "final",
     ]);
@@ -35,9 +50,18 @@ describe("onboarding steps", () => {
     expect(await steps({ accounts: true, imports: true })).toEqual([
       "permissions",
       "login",
+      "transcription",
+      "trial",
+      "assistant",
       "calendar",
       "imports",
       "final",
     ]);
+  });
+
+  it("omits permissions outside macOS while keeping the new onboarding steps", async () => {
+    expect(
+      await steps({ accounts: false, imports: false, platform: "windows" }),
+    ).toEqual(["transcription", "trial", "assistant", "calendar", "final"]);
   });
 });

@@ -2,14 +2,22 @@ import { Trans } from "@lingui/react/macro";
 import { useQueryClient } from "@tanstack/react-query";
 import { platform } from "@tauri-apps/plugin-os";
 import { motion } from "motion/react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 
 import { commands as sfxCommands } from "@anlg/plugin-sfx";
-import { SpeakerHigh, SpeakerX } from "@anlg/ui/components/icons";
+import { ArrowLeft, SpeakerHigh, SpeakerX } from "@anlg/ui/components/icons";
 import { useMountEffect } from "@anlg/ui/hooks/use-mount-effect";
 import { cn } from "@anlg/utils";
 
 import { LoginSection } from "./account";
+import { AssistantSection } from "./assistant";
 import { CalendarSection } from "./calendar";
 import {
   getInitialStep,
@@ -21,12 +29,28 @@ import { FinalDescription, FinalSection, finishOnboarding } from "./final";
 import { ImportSection } from "./imports";
 import { PermissionsSection } from "./permissions";
 import { OnboardingSection } from "./shared";
+import { TranscriptionSection } from "./transcription";
+import { TrialSection } from "./trial";
 
 import { trackAnalyticsEvent } from "~/analytics";
 import { useAuth } from "~/auth";
 import { ACCOUNTS_ENABLED, IMPORTS_ENABLED } from "~/shared/features";
 import { StandaloneWindowShell } from "~/shared/window-shell";
+import { listenerStore } from "~/store/zustand/listener/instance";
 import { type Tab, useTabs } from "~/store/zustand/tabs";
+
+const TabContentSettings = lazy(async () => ({
+  default: (await import("~/settings")).TabContentSettings,
+}));
+
+const STANDALONE_INTELLIGENCE_SETTINGS_TAB: Extract<Tab, { type: "settings" }> =
+  {
+    type: "settings",
+    active: true,
+    pinned: false,
+    slotId: "onboarding-intelligence-settings",
+    state: { tab: "intelligence" },
+  };
 
 export function TabContentOnboarding({
   tab: _tab,
@@ -64,23 +88,55 @@ export function StandaloneOnboardingScreen({
 }: {
   onFinish: (sessionId: string) => void;
 }) {
+  const [settingsOpen, setSettingsOpen] = useState(false);
+
   return (
     <StandaloneWindowShell>
-      <OnboardingScreenContent
-        onFinish={onFinish}
-        headerClassName="px-12 pt-4 pb-8"
-        headerDragRegion
-      />
+      <div className="relative flex h-full min-h-0 flex-col">
+        <OnboardingScreenContent
+          onFinish={onFinish}
+          onOpenSettings={() => setSettingsOpen(true)}
+          headerClassName="px-12 pt-4 pb-8"
+          headerDragRegion
+        />
+        {settingsOpen ? (
+          <div className="bg-background absolute inset-0 z-40 flex h-full min-h-0 flex-col">
+            <div
+              data-tauri-drag-region
+              className="border-border flex h-12 shrink-0 items-center border-b pr-4 pl-20"
+            >
+              <button
+                type="button"
+                data-tauri-drag-region="false"
+                onClick={() => setSettingsOpen(false)}
+                className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-sm transition-colors"
+              >
+                <ArrowLeft className="size-4" />
+                <Trans>Back to onboarding</Trans>
+              </button>
+            </div>
+            <div className="min-h-0 flex-1 overflow-hidden p-3">
+              <Suspense fallback={null}>
+                <TabContentSettings
+                  tab={STANDALONE_INTELLIGENCE_SETTINGS_TAB}
+                />
+              </Suspense>
+            </div>
+          </div>
+        ) : null}
+      </div>
     </StandaloneWindowShell>
   );
 }
 
 function OnboardingScreenContent({
   onFinish,
+  onOpenSettings,
   headerClassName,
   headerDragRegion = false,
 }: {
   onFinish: (sessionId: string) => void;
+  onOpenSettings?: () => void;
   headerClassName: string;
   headerDragRegion?: boolean;
 }) {
@@ -92,28 +148,41 @@ function OnboardingScreenContent({
   const onboardingVideoRef = useRef<HTMLVideoElement>(null);
   const currentPlatform = platform();
 
+  const stopRecordingWhenLeavingTrial = useCallback(() => {
+    if (currentStep !== "trial") {
+      return;
+    }
+    const { live, stop } = listenerStore.getState();
+    if (live.status === "active" || live.loading) {
+      stop();
+    }
+  }, [currentStep]);
+
   const goNext = useCallback(() => {
+    stopRecordingWhenLeavingTrial();
     trackAnalyticsEvent("onboarding_step_completed", {
       step: currentStep,
       platform: currentPlatform,
     });
     const next = getNextStep(currentStep);
     if (next) setCurrentStep(next);
-  }, [currentPlatform, currentStep]);
+  }, [currentPlatform, currentStep, stopRecordingWhenLeavingTrial]);
 
   const skipCurrentStep = useCallback(() => {
+    stopRecordingWhenLeavingTrial();
     trackAnalyticsEvent("onboarding_step_skipped", {
       step: currentStep,
       platform: currentPlatform,
     });
     const next = getNextStep(currentStep);
     if (next) setCurrentStep(next);
-  }, [currentPlatform, currentStep]);
+  }, [currentPlatform, currentStep, stopRecordingWhenLeavingTrial]);
 
   const goBack = useCallback(() => {
+    stopRecordingWhenLeavingTrial();
     const prev = getPrevStep(currentStep);
     if (prev) setCurrentStep(prev);
-  }, [currentStep]);
+  }, [currentStep, stopRecordingWhenLeavingTrial]);
 
   const handleCalendarSignIn = useCallback(() => {
     setCurrentStep("login");
@@ -276,6 +345,46 @@ function OnboardingScreenContent({
               <LoginSection onContinue={goNext} />
             </OnboardingSection>
           ) : null}
+
+          <OnboardingSection
+            title={<Trans>Set up transcription</Trans>}
+            completedTitle={<Trans>Transcription ready</Trans>}
+            status={getStepStatus("transcription", currentStep)}
+            onBack={goBack}
+            onNext={goNext}
+            onSkip={skipCurrentStep}
+          >
+            <TranscriptionSection
+              onContinue={goNext}
+              onSkip={skipCurrentStep}
+            />
+          </OnboardingSection>
+
+          <OnboardingSection
+            title={<Trans>Try recording a sentence</Trans>}
+            completedTitle={<Trans>Recording tested</Trans>}
+            status={getStepStatus("trial", currentStep)}
+            onBack={goBack}
+            onNext={goNext}
+            onSkip={skipCurrentStep}
+          >
+            <TrialSection onContinue={goNext} onSkip={skipCurrentStep} />
+          </OnboardingSection>
+
+          <OnboardingSection
+            title={<Trans>Set up AI assistant</Trans>}
+            completedTitle={<Trans>AI assistant</Trans>}
+            status={getStepStatus("assistant", currentStep)}
+            onBack={goBack}
+            onNext={goNext}
+            onSkip={skipCurrentStep}
+          >
+            <AssistantSection
+              onContinue={goNext}
+              onSkip={skipCurrentStep}
+              onOpenSettings={onOpenSettings}
+            />
+          </OnboardingSection>
 
           <OnboardingSection
             title={<Trans>Connect calendar</Trans>}

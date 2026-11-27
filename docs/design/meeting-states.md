@@ -29,6 +29,7 @@
 | 笔记底部播放条 | 会后出现，是录音回放，不是继续录音 | | | `audio-player/` |
 | 意外中断提示 | | | 提示"已保存音频"，可继续录音或生成笔记 | `stt/saved-capture-audio.tsx` |
 | 快捷键 | ⌘⇧N 新建并开录；⌘J 问 AI | | | `shared/useMainShortcuts.tsx`、`chat/state/use-chat-mode.ts` |
+| 首次引导试录一句 | "开始录制"，未配置转写时提示跳过（下载中显示进度） | "停止"、红点聆听提示；识别出文字后显示"通过"并可点"下一步"（离开时自动停止） | | `onboarding/trial.tsx` |
 
 ## 已确认的缺陷
 

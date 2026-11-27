@@ -27,7 +27,7 @@ import {
 } from "./start-failure";
 
 import { trackAnalyticsEvent } from "~/analytics";
-import { useShell } from "~/contexts/shell";
+import { useOptionalShell } from "~/contexts/shell";
 import { normalizeAudioRetention } from "~/services/audio-retention";
 import { getSessionEvent } from "~/session/utils";
 import { getBaseLanguageDisplayName } from "~/settings/general/language";
@@ -86,8 +86,8 @@ export function useStartListeningState(
 
   const start = useListener((state) => state.start);
   const stop = useListener((state) => state.stop);
-  const { leftsidebar } = useShell();
-  const setLeftSidebarExpanded = leftsidebar.setExpanded;
+  const shell = useOptionalShell();
+  const setLeftSidebarExpanded = shell?.leftsidebar.setExpanded;
   const openNew = useTabs((state) => state.openNew);
 
   const reportStartFailure = useCallback(
@@ -294,7 +294,7 @@ export function useStartListeningState(
       });
     }
 
-    setLeftSidebarExpanded(false);
+    setLeftSidebarExpanded?.(false);
 
     startPrimaryDeviceCoordination({
       sessionId,

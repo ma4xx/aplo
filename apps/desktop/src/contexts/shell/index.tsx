@@ -25,6 +25,10 @@ export function ShellProvider({ children }: { children: React.ReactNode }) {
   );
 }
 
+export function useOptionalShell() {
+  return useContext(ShellContext);
+}
+
 export function useShell() {
   const context = useContext(ShellContext);
   if (!context) {

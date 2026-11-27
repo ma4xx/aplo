@@ -232,9 +232,21 @@ export function setSettingValues(values: SettingValues): Promise<void> {
 export function setDownloadedSttSelection(selection: {
   provider: string;
   model: LocalModel;
+  onlyIfUnconfigured?: boolean;
 }): Promise<void> {
   return enqueueDatabaseWrite("app-settings", async () => {
     if (usePendingSttSelection.getState().selection !== selection) return;
+    if (selection.onlyIfUnconfigured) {
+      const stored = await getStoredSettingValues();
+      if (
+        isConfiguredSttModel(
+          stored.values.current_stt_provider,
+          stored.values.current_stt_model,
+        )
+      ) {
+        return;
+      }
+    }
     await persistSettingValues({
       current_stt_provider: selection.provider,
       current_stt_model: selection.model,

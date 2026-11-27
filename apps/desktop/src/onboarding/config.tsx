@@ -7,6 +7,9 @@ import { ACCOUNTS_ENABLED, IMPORTS_ENABLED } from "~/shared/features";
 export type OnboardingStep =
   | "permissions"
   | "login"
+  | "transcription"
+  | "trial"
+  | "assistant"
   | "calendar"
   | "imports"
   | "final";
@@ -18,12 +21,18 @@ const optional = (step: OnboardingStep, enabled: boolean): OnboardingStep[] =>
 const STEPS_MACOS: OnboardingStep[] = [
   "permissions",
   ...optional("login", ACCOUNTS_ENABLED),
+  "transcription",
+  "trial",
+  "assistant",
   "calendar",
   ...optional("imports", IMPORTS_ENABLED),
   "final",
 ];
 const STEPS_OTHER: OnboardingStep[] = [
   ...optional("login", ACCOUNTS_ENABLED),
+  "transcription",
+  "trial",
+  "assistant",
   "calendar",
   ...optional("imports", IMPORTS_ENABLED),
   "final",

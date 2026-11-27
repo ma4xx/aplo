@@ -10,6 +10,7 @@ import {
   shouldCheckOnboarding,
 } from "./-resolve-entry-path";
 
+import { NotificationProvider } from "~/contexts/notifications";
 import { useDeeplinkHandler } from "~/shared/hooks/useDeeplinkHandler";
 import { useRoundedWindowFrame } from "~/shared/hooks/useWindowControlsGutter";
 import { ListenerProvider } from "~/stt/contexts";
@@ -49,7 +50,9 @@ function Component() {
   return (
     <TooltipProvider>
       <ListenerProvider store={listenerStore}>
-        <Outlet />
+        <NotificationProvider>
+          <Outlet />
+        </NotificationProvider>
       </ListenerProvider>
     </TooltipProvider>
   );

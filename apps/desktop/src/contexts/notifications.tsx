@@ -61,6 +61,15 @@ const MODEL_DISPLAY_NAMES: Partial<Record<LocalModel, string>> = {
 };
 
 export function NotificationProvider({ children }: { children: ReactNode }) {
+  const existingContext = useContext(NotificationContext);
+  if (existingContext) {
+    return <>{children}</>;
+  }
+
+  return <NotificationProviderInner>{children}</NotificationProviderInner>;
+}
+
+function NotificationProviderInner({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const queuedDownloads = usePendingSttSelection(
     (state) => state.queuedDownloads,

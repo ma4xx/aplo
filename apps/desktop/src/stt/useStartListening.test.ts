@@ -309,6 +309,12 @@ vi.mock("~/session/attachments", () => ({
 }));
 
 vi.mock("~/contexts/shell", () => ({
+  useOptionalShell: vi.fn(() => ({
+    leftsidebar: {
+      expanded: leftSidebarExpanded.value,
+      setExpanded: setLeftSidebarExpandedMock,
+    },
+  })),
   useShell: vi.fn(() => ({
     leftsidebar: {
       expanded: leftSidebarExpanded.value,

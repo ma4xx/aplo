@@ -1,0 +1,308 @@
+import { Trans, useLingui } from "@lingui/react/macro";
+import { useCallback, useEffect, useRef, useState } from "react";
+
+import {
+  CheckCircle,
+  Microphone,
+  Square,
+} from "@anlg/ui/components/icons";
+
+import { OnboardingButton } from "./shared";
+
+import { createSession } from "~/session/queries";
+import {
+  QWEN3_SMALL_SIZE_BYTES,
+  RECOMMENDED_LOCAL_STT_MODEL,
+  useLocalModelDownloadState,
+} from "~/settings/ai/stt/use-local-stt-download";
+import { displayModelLabel } from "~/settings/ai/stt/shared";
+import { useConfigValues } from "~/shared/config";
+import { isConfiguredSttModel } from "~/stt/capabilities";
+import { useListener } from "~/stt/contexts";
+import { useStartListening } from "~/stt/useStartListening";
+
+function extractLiveTranscriptText(
+  liveCaptionText: string,
+  liveSegments: ReadonlyArray<{ text: string }>,
+): string {
+  const caption = liveCaptionText.trim();
+  if (caption) {
+    return caption;
+  }
+
+  return liveSegments
+    .map((segment) => segment.text.trim())
+    .filter(Boolean)
+    .join(" ")
+    .trim();
+}
+
+function TrialRecorderBridge({
+  sessionId,
+  pendingStart,
+  onStartConsumed,
+  startRef,
+}: {
+  sessionId: string;
+  pendingStart: boolean;
+  onStartConsumed: () => void;
+  startRef: { current: (() => Promise<void>) | null };
+}) {
+  const startListening = useStartListening(sessionId);
+  startRef.current = startListening;
+
+  useEffect(() => {
+    if (!pendingStart) {
+      return;
+    }
+    onStartConsumed();
+    void startListening();
+  }, [onStartConsumed, pendingStart, startListening]);
+
+  return null;
+}
+
+export function TrialSection({
+  onContinue,
+  onSkip,
+}: {
+  onContinue: () => void;
+  onSkip: () => void;
+}) {
+  const { t } = useLingui();
+  const { current_stt_provider, current_stt_model } = useConfigValues([
+    "current_stt_provider",
+    "current_stt_model",
+  ] as const);
+  const hasConfiguredStt = isConfiguredSttModel(
+    current_stt_provider,
+    current_stt_model,
+  );
+  const downloadState = useLocalModelDownloadState(
+    RECOMMENDED_LOCAL_STT_MODEL,
+    QWEN3_SMALL_SIZE_BYTES,
+  );
+
+  const liveStatus = useListener((state) => state.live.status);
+  const liveSessionId = useListener((state) => state.live.sessionId);
+  const liveLoading = useListener((state) => state.live.loading);
+  const liveCaptionText = useListener((state) => state.liveCaptionText);
+  const liveSegments = useListener((state) => state.liveSegments);
+  const stop = useListener((state) => state.stop);
+
+  const [trialSessionId, setTrialSessionId] = useState<string | null>(null);
+  const [pendingStart, setPendingStart] = useState(false);
+  const [creatingSession, setCreatingSession] = useState(false);
+  const [detectedText, setDetectedText] = useState("");
+  const [startError, setStartError] = useState<string | null>(null);
+
+  const startRef = useRef<(() => Promise<void>) | null>(null);
+  const isRecordingThisTrial = Boolean(
+    trialSessionId &&
+      liveSessionId === trialSessionId &&
+      (liveStatus === "active" || liveLoading),
+  );
+  const isRecordingRef = useRef(isRecordingThisTrial);
+  isRecordingRef.current = isRecordingThisTrial;
+  const stopRef = useRef(stop);
+  stopRef.current = stop;
+
+  useEffect(() => {
+    if (!trialSessionId || liveSessionId !== trialSessionId) {
+      return;
+    }
+    const text = extractLiveTranscriptText(liveCaptionText, liveSegments);
+    if (text) {
+      setDetectedText(text);
+    }
+  }, [liveCaptionText, liveSegments, liveSessionId, trialSessionId]);
+
+  useEffect(() => {
+    return () => {
+      if (isRecordingRef.current) {
+        stopRef.current();
+      }
+    };
+  }, []);
+
+  const stopIfRecording = useCallback(() => {
+    if (isRecordingRef.current) {
+      stopRef.current();
+    }
+  }, []);
+
+  const handleStart = async () => {
+    if (creatingSession || isRecordingThisTrial) {
+      return;
+    }
+
+    setStartError(null);
+
+    if (trialSessionId && startRef.current) {
+      await startRef.current();
+      return;
+    }
+
+    setCreatingSession(true);
+    try {
+      const sessionId = await createSession(t`Recording test`);
+      setTrialSessionId(sessionId);
+      setPendingStart(true);
+    } catch (error) {
+      console.error("[onboarding] failed to create trial session:", error);
+      setStartError(t`Couldn't start recording. Please try again.`);
+    } finally {
+      setCreatingSession(false);
+    }
+  };
+
+  const handleStop = () => {
+    stop();
+  };
+
+  const handleNext = () => {
+    stopIfRecording();
+    onContinue();
+  };
+
+  const handleSkip = () => {
+    stopIfRecording();
+    onSkip();
+  };
+
+  const handleStartConsumed = useCallback(() => {
+    setPendingStart(false);
+  }, []);
+
+  const hasPassed = detectedText.length > 0;
+  const modelLabel = displayModelLabel(RECOMMENDED_LOCAL_STT_MODEL);
+
+  if (!hasConfiguredStt) {
+    return (
+      <div className="flex flex-col items-start gap-3">
+        <p className="text-muted-foreground text-sm">
+          <Trans>
+            No transcription is ready yet. Skip for now—you can configure it
+            anytime in Settings.
+          </Trans>
+        </p>
+
+        {downloadState.isDownloading ? (
+          <div className="border-border bg-card/70 flex w-full flex-col gap-1.5 rounded-xl border p-3.5">
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span className="text-foreground font-medium">{modelLabel}</span>
+              <span className="text-muted-foreground">
+                {downloadState.downloadedOfTotal ? (
+                  downloadState.isStarting && downloadState.progress === 0 ? (
+                    <>
+                      <Trans>Preparing download…</Trans> ·{" "}
+                      {downloadState.downloadedOfTotal}
+                    </>
+                  ) : (
+                    downloadState.downloadedOfTotal
+                  )
+                ) : (
+                  <Trans>Preparing download…</Trans>
+                )}
+              </span>
+            </div>
+            <div
+              role="progressbar"
+              aria-label={modelLabel}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.round(downloadState.progress)}
+              className="bg-muted h-1.5 w-full overflow-hidden rounded-full"
+            >
+              <div
+                className="bg-primary h-full rounded-full transition-[width] duration-200"
+                style={{ width: `${Math.round(downloadState.progress)}%` }}
+              />
+            </div>
+          </div>
+        ) : null}
+
+        <OnboardingButton variant="secondary" onClick={handleSkip}>
+          <Trans>Skip</Trans>
+        </OnboardingButton>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      {trialSessionId ? (
+        <TrialRecorderBridge
+          sessionId={trialSessionId}
+          pendingStart={pendingStart}
+          onStartConsumed={handleStartConsumed}
+          startRef={startRef}
+        />
+      ) : null}
+
+      <p className="text-muted-foreground text-sm">
+        <Trans>Click Start recording and say a sentence.</Trans>
+      </p>
+
+      <div className="border-border bg-card/70 flex min-h-20 flex-col justify-between gap-2 rounded-xl border p-4">
+        {hasPassed ? (
+          <>
+            <p className="text-foreground text-sm">{detectedText}</p>
+            <div className="flex items-center gap-1.5 text-xs font-medium text-emerald-600">
+              <CheckCircle className="size-4" />
+              <span>
+                <Trans>Passed</Trans>
+              </span>
+            </div>
+          </>
+        ) : isRecordingThisTrial ? (
+          <div className="text-muted-foreground flex items-center gap-2 text-sm">
+            <span className="size-2 animate-pulse rounded-full bg-red-500" />
+            <span>
+              <Trans>Listening… say a sentence.</Trans>
+            </span>
+          </div>
+        ) : (
+          <p className="text-muted-foreground text-xs">
+            <Trans>Your spoken text will appear here once detected.</Trans>
+          </p>
+        )}
+      </div>
+
+      {startError ? (
+        <p role="alert" className="text-destructive text-xs">
+          {startError}
+        </p>
+      ) : null}
+
+      <div className="flex flex-wrap items-center gap-2">
+        {isRecordingThisTrial ? (
+          <OnboardingButton
+            variant="secondary"
+            onClick={handleStop}
+            className="flex items-center gap-2"
+          >
+            <Square className="size-3.5 text-red-500" />
+            <Trans>Stop</Trans>
+          </OnboardingButton>
+        ) : (
+          <OnboardingButton
+            variant={hasPassed ? "secondary" : "primary"}
+            disabled={creatingSession}
+            onClick={() => void handleStart()}
+            className="flex items-center gap-2"
+          >
+            <Microphone className="size-4" />
+            <Trans>Start recording</Trans>
+          </OnboardingButton>
+        )}
+
+        {hasPassed ? (
+          <OnboardingButton onClick={handleNext}>
+            <Trans>Next</Trans>
+          </OnboardingButton>
+        ) : null}
+      </div>
+    </div>
+  );
+}

@@ -160,6 +160,41 @@ describe("SQLite settings", () => {
     });
   });
 
+  it("only auto-selects a downloaded model when unconfigured if onlyIfUnconfigured is set", async () => {
+    const rows = new Map<string, string>();
+    mocks.execute.mockImplementation(async () =>
+      Array.from(rows, ([id, value_json]) => ({ id, value_json })),
+    );
+    mocks.executeTransaction.mockImplementation(async (statements) => {
+      for (const statement of statements) {
+        rows.set(String(statement.params[0]), String(statement.params[1]));
+      }
+      return [1];
+    });
+
+    const onboardingSelection = {
+      provider: "soniqo",
+      model: "soniqo-qwen3-small",
+      onlyIfUnconfigured: true,
+    } as const;
+    usePendingSttSelection.setState({ selection: onboardingSelection });
+    await setDownloadedSttSelection(onboardingSelection);
+    expect((await getStoredSettingValues()).values).toMatchObject({
+      current_stt_provider: "soniqo",
+      current_stt_model: "soniqo-qwen3-small",
+    });
+
+    // When another STT model is already configured, do not overwrite it.
+    rows.set("current_stt_provider", JSON.stringify("deepgram"));
+    rows.set("current_stt_model", JSON.stringify("nova-3-general"));
+    usePendingSttSelection.setState({ selection: onboardingSelection });
+    await setDownloadedSttSelection(onboardingSelection);
+    expect((await getStoredSettingValues()).values).toMatchObject({
+      current_stt_provider: "deepgram",
+      current_stt_model: "nova-3-general",
+    });
+  });
+
   it.each([
     {
       key: "primary_recording_device",

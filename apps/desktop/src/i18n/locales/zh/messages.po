@@ -653,6 +653,10 @@ msgstr "会议纪要生成后"
 msgid "Agent skills"
 msgstr "智能体技能"
 
+#: src/onboarding/index.tsx
+msgid "AI assistant"
+msgstr "AI 助手"
+
 #: src/settings/automations/index.tsx
 msgid "AI step"
 msgstr "AI 步骤"
@@ -994,6 +998,10 @@ msgstr "你正在开会吗？"
 msgid "Ask anything"
 msgstr "随便问"
 
+#: src/onboarding/assistant.tsx
+msgid "Ask anything during meetings needs an AI assistant. You can use ChatGPT, Claude, or another service of your own by adding your API key in Settings → Intelligence."
+msgstr "会议中的“随便问”需要一个 AI 助手。可以用 ChatGPT、Claude 等你自己的服务，在 设置 → 智能 里填入你自己的 Key。"
+
 #: src/composer/index.tsx
 msgid "Ask Aplo AI anything"
 msgstr "向 Aplo AI 提问"
@@ -1208,6 +1216,10 @@ msgstr "上述已统计采集日的平均值。"
 msgid "Back"
 msgstr "返回"
 
+#: src/onboarding/index.tsx
+msgid "Back to onboarding"
+msgstr "返回引导"
+
 #: src/settings/general/timezone.tsx
 msgid "Bangkok"
 msgstr "曼谷"
@@ -1329,6 +1341,7 @@ msgstr "可查看"
 #: src/calendar/components/apple/permission.tsx
 #: src/folders/folder-editor.tsx
 #: src/imports/screen.tsx
+#: src/onboarding/transcription.tsx
 #: src/resource-sharing/library.tsx
 #: src/session-sharing/comments.tsx
 #: src/settings/ai/llm/subscriptions/connect.tsx
@@ -1480,6 +1493,10 @@ msgstr "请确认资料库文件夹可用且磁盘有剩余空间，然后重试
 #: src/settings/team/index.tsx
 msgid "Checking availability…"
 msgstr "正在检查是否可用…"
+
+#: src/onboarding/transcription.tsx
+msgid "Checking available on-device models…"
+msgstr "正在检查可用的本机模型…"
 
 #: src/imports/screen.tsx
 msgid "Checking connection"
@@ -1729,6 +1746,10 @@ msgstr "点击右上角的 **加入并录制**。它会打开一场私密的预�
 #: src/settings/dictation.tsx
 msgid "Click here, then use your dictation shortcut."
 msgstr "点击这里，然后使用你的听写快捷键。"
+
+#: src/onboarding/trial.tsx
+msgid "Click Start recording and say a sentence."
+msgstr "点开始录制，说一句话。"
 
 #: src/settings/dictation-shortcut.tsx
 msgid "Click the shortcut to record a new key combination. Press Escape to cancel."
@@ -2127,6 +2148,7 @@ msgstr "上下文"
 msgid "Continue"
 msgstr "继续"
 
+#: src/onboarding/transcription.tsx
 #: src/settings/ai/stt/select.tsx
 msgid "Continue download"
 msgstr "继续下载"
@@ -2533,6 +2555,10 @@ msgstr "无法保存你的新徽章。"
 msgid "Couldn't save your profile. Try again."
 msgstr "无法保存你的个人资料，请重试。"
 
+#: src/onboarding/trial.tsx
+msgid "Couldn't start recording. Please try again."
+msgstr "无法开始录制，请重试。"
+
 #: src/onboarding/account/after-login.tsx
 msgid "Couldn't switch accounts. Please try again."
 msgstr "无法切换账号，请重试。"
@@ -2926,6 +2952,7 @@ msgstr "不保存"
 msgid "Done"
 msgstr "完成"
 
+#: src/onboarding/transcription.tsx
 #: src/settings/ai/stt/select.tsx
 #: src/sidebar/toast/registry.tsx
 msgid "Download"
@@ -2939,6 +2966,7 @@ msgstr "下载 LM Studio"
 msgid "Download Ollama"
 msgstr "下载 Ollama"
 
+#: src/onboarding/transcription.tsx
 #: src/settings/ai/stt/select.tsx
 msgid "Download paused"
 msgstr "下载已中断"
@@ -2954,6 +2982,10 @@ msgstr "下载超时，网络较慢或来源不可用。可以重试，或在“
 #: src/settings/ai/llm/shared.tsx
 msgid "Download Unsloth"
 msgstr "下载 Unsloth"
+
+#: src/onboarding/transcription.tsx
+msgid "Download will continue in the background while you go through the next steps."
+msgstr "下载会在后台继续，你可以先进行后面的步骤。"
 
 #: src/settings/ai/stt/download-progress.ts
 msgid "Downloaded {downloaded} / {total}"
@@ -3640,6 +3672,10 @@ msgstr "前往上一节"
 msgid "Go to recent"
 msgstr "前往最近"
 
+#: src/onboarding/assistant.tsx
+msgid "Go to settings"
+msgstr "去设置"
+
 #: src/settings/stats/badge-collection.tsx
 msgid "Good Listener"
 msgstr "好听众"
@@ -4242,6 +4278,10 @@ msgstr "正在录音…"
 msgid "Listening…"
 msgstr "正在聆听…"
 
+#: src/onboarding/trial.tsx
+msgid "Listening… say a sentence."
+msgstr "正在聆听… 请说一句话。"
+
 #: src/settings/stats/badge-collection.tsx
 msgid "Little steps worth keeping. Collect them at your own pace."
 msgstr "值得珍藏的小小一步，按你的节奏慢慢收集。"
@@ -4681,7 +4721,7 @@ msgstr "没收到推荐奖励？"
 msgid "Model being used"
 msgstr "当前使用的模型"
 
-#: src/settings/ai/stt/context.tsx
+#: src/settings/ai/stt/use-local-stt-download.ts
 msgid "Model download couldn’t start"
 msgstr "模型下载无法开始"
 
@@ -4824,6 +4864,11 @@ msgstr "新模板"
 #: src/sidebar/note-filter-menu.tsx
 msgid "Newest"
 msgstr "最新"
+
+#: src/onboarding/transcription.tsx
+#: src/onboarding/trial.tsx
+msgid "Next"
+msgstr "下一步"
 
 #: src/session/components/note-input/search/bar.tsx
 msgid "Next match"
@@ -5085,6 +5130,10 @@ msgstr "还没有模板"
 msgid "No transcript available"
 msgstr "暂无逐字稿"
 
+#: src/onboarding/trial.tsx
+msgid "No transcription is ready yet. Skip for now—you can configure it anytime in Settings."
+msgstr "还没有可用的转写，先跳过，之后随时可以在设置里配置。"
+
 #: src/settings/team/index.tsx
 msgid "No upcoming bots."
 msgstr "没有即将加入的机器人。"
@@ -5209,6 +5258,14 @@ msgstr "在 Wayland 上，请在桌面环境的提示中批准快捷键，按 Co
 #: src/session/components/note-input/enhanced/streaming.tsx
 msgid "On-device models can take a few minutes to warm up before text appears."
 msgstr "本地模型可能需要几分钟预热，文字才会出现。"
+
+#: src/onboarding/transcription.tsx
+msgid "On-device transcription with Qwen3 ASR 0.6B is not available on this device. You can use a cloud transcription service and configure it in Settings later."
+msgstr "当前设备不支持本机模型 Qwen3 ASR 0.6B。你可以先跳过，之后在设置里配置云转写服务。"
+
+#: src/onboarding/transcription.tsx
+msgid "On-device transcription with Qwen3 ASR 0.6B requires macOS 15 or newer. You can use a cloud transcription service and configure it in Settings later."
+msgstr "本机转写模型 Qwen3 ASR 0.6B 需要 macOS 15 或更高版本。你可以先跳过，之后在设置里配置云转写服务。"
 
 #: src/settings/general/billing.tsx
 msgid "On-device transcription, recordings, and your own keys."
@@ -5429,6 +5486,10 @@ msgstr "这场会议有一部分尚未转写成功，因此 Aplo 有意保留了
 msgid "Participants"
 msgstr "参会人"
 
+#: src/onboarding/trial.tsx
+msgid "Passed"
+msgstr "通过"
+
 #: src/main/windows-title-bar.tsx
 msgid "Paste"
 msgstr "粘贴"
@@ -5639,6 +5700,8 @@ msgstr "多台设备录制同一场会议时，优先使用本设备。本设备
 msgid "Prepare for events with a 5-minute reminder."
 msgstr "提前 5 分钟提醒，帮你为日程做准备。"
 
+#: src/onboarding/transcription.tsx
+#: src/onboarding/trial.tsx
 #: src/settings/ai/stt/select.tsx
 msgid "Preparing download…"
 msgstr "正在准备下载…"
@@ -5783,6 +5846,7 @@ msgstr "读取会议控件和可见聊天"
 msgid "Read meeting controls and visible chat."
 msgstr "读取会议控件和可见聊天。"
 
+#: src/onboarding/transcription.tsx
 #: src/settings/general/notification.tsx
 msgid "Ready"
 msgstr "就绪"
@@ -5836,6 +5900,7 @@ msgstr "应用日志中最近的 CloudSync 记录。"
 msgid "Recipient email"
 msgstr "收件人邮箱"
 
+#: src/onboarding/transcription.tsx
 #: src/settings/ai/shared/index.tsx
 msgid "Recommended"
 msgstr "推荐"
@@ -5923,6 +5988,14 @@ msgstr "录制状态提示"
 #: src/stt/saved-capture-audio.tsx
 msgid "Recording stopped unexpectedly, so the audio was kept on purpose. Create the meeting note to transcribe and summarize it, or resume listening. The audio is deleted once it is transcribed."
 msgstr "录音意外停止，音频已被有意保留。你可以创建会议笔记来转写并生成纪要，或继续录音。转写完成后音频会被删除。"
+
+#: src/onboarding/trial.tsx
+msgid "Recording test"
+msgstr "试录测试"
+
+#: src/onboarding/index.tsx
+msgid "Recording tested"
+msgstr "已完成试录"
 
 #: src/session/components/note-input/transcript/index.tsx
 msgid "Recovery did not finish before the meeting ended. Audio was deleted according to your retention setting."
@@ -6232,6 +6305,7 @@ msgstr "保留期限（天）"
 
 #: src/chat/components/message/error.tsx
 #: src/contacts/profile-photo.tsx
+#: src/onboarding/transcription.tsx
 #: src/session/components/note-input/enhanced/enhance-error.tsx
 #: src/settings/ai/stt/select.tsx
 #: src/settings/general/account-profile.tsx
@@ -6287,6 +6361,10 @@ msgstr "右 Command"
 #: src/settings/ai/stt/select.tsx
 msgid "Runs after the recording finishes, not during the meeting."
 msgstr "在录音结束后运行，而不是在会议期间。"
+
+#: src/onboarding/transcription.tsx
+msgid "Runs locally on your Mac with live sentence-by-sentence transcription and no API key required."
+msgstr "在 Mac 本机运行，会中实时分句出字，无需填写任何 Key。"
 
 #: src/automations/starters.tsx
 msgid "Runs once the AI summary for the meeting is ready."
@@ -6641,6 +6719,10 @@ msgstr "设为当前"
 msgid "Set as default"
 msgstr "设为默认"
 
+#: src/onboarding/index.tsx
+msgid "Set up AI assistant"
+msgstr "配置 AI 助手"
+
 #: src/session/components/note-input/enhanced/config-error.tsx
 msgid "Set up AI summaries"
 msgstr "设置 AI 纪要"
@@ -6652,6 +6734,10 @@ msgstr "请先设置 AI 纪要。"
 #: src/session/components/note-input/enhanced-actions.ts
 msgid "Set up Intelligence in Settings before regenerating this summary."
 msgstr "重新生成纪要之前，请先在设置中配置智能功能。"
+
+#: src/onboarding/index.tsx
+msgid "Set up transcription"
+msgstr "准备转写"
 
 #: src/settings/sync/index.tsx
 msgid "Set up your recovery key to start encrypted cloud sync."
@@ -7061,9 +7147,11 @@ msgid "Skill installed"
 msgstr "技能已安装"
 
 #: src/onboarding/shared.tsx
+#: src/onboarding/trial.tsx
 msgid "Skip"
 msgstr "跳过"
 
+#: src/onboarding/assistant.tsx
 #: src/onboarding/imports.tsx
 msgid "Skip for now"
 msgstr "暂时跳过"
@@ -7190,6 +7278,7 @@ msgstr "预定会议开始时自动开始收听。"
 msgid "Start Pro"
 msgstr "开通 Pro"
 
+#: src/onboarding/trial.tsx
 #: src/services/event-notification/index.ts
 #: src/session/components/note-input/start-recording-prompt.tsx
 msgid "Start recording"
@@ -7282,6 +7371,7 @@ msgstr "石头"
 
 #: src/audio-player/timeline.tsx
 #: src/composer/index.tsx
+#: src/onboarding/trial.tsx
 #: src/session/components/outer-header/index.tsx
 #: src/stt/auto-stop.ts
 msgid "Stop"
@@ -7898,6 +7988,10 @@ msgstr "转写失败"
 msgid "Transcription provider needed"
 msgstr "需要转写服务商"
 
+#: src/onboarding/index.tsx
+msgid "Transcription ready"
+msgstr "转写已就绪"
+
 #: src/sidebar/toast/registry.tsx
 msgid "Transcription unavailable"
 msgstr "转写不可用"
@@ -7937,6 +8031,10 @@ msgstr "重试"
 #: src/settings/dictation.tsx
 msgid "Try dictation"
 msgstr "试试听写"
+
+#: src/onboarding/index.tsx
+msgid "Try recording a sentence"
+msgstr "试录一句"
 
 #: src/chat/components/input/use-dictation.ts
 msgid "Try speaking a little closer to the microphone."
@@ -8313,6 +8411,10 @@ msgstr "使用阿里云百炼的 Qwen ASR 进行**实时转写**。默认地址�
 #: src/settings/general/e2ee-setup.tsx
 msgid "Use an existing key"
 msgstr "使用现有密钥"
+
+#: src/onboarding/transcription.tsx
+msgid "Use cloud service, set up later"
+msgstr "用云服务，稍后再配"
 
 #: src/imports/screen.tsx
 msgid "Use files"
@@ -8797,6 +8899,10 @@ msgstr "你的推荐"
 #: src/auth/context.tsx
 msgid "Your session has expired. Sign in again to reconnect."
 msgstr "你的登录已过期。请重新登录以重新连接。"
+
+#: src/onboarding/trial.tsx
+msgid "Your spoken text will appear here once detected."
+msgstr "说话后识别到的文字会显示在这里。"
 
 #: src/services/enhancer/summary-notification.ts
 msgid "Your summary is ready."
