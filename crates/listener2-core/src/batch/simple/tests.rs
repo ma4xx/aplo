@@ -663,7 +663,6 @@ fn soniqo_chunk_strategy_preserves_each_model_input_contract() {
     for model in [
         anlg_transcribe_soniqo::SoniqoModel::Omnilingual,
         anlg_transcribe_soniqo::SoniqoModel::Qwen3Small,
-        anlg_transcribe_soniqo::SoniqoModel::Qwen3Large,
     ] {
         assert_eq!(
             soniqo_chunk_strategy(model),

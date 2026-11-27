@@ -38,7 +38,6 @@ const fn recommended_memory_bytes(model: &LocalModel) -> u64 {
         LocalModel::Soniqo(SoniqoModel::ParakeetStreaming) => 8 * GIB,
         LocalModel::Soniqo(SoniqoModel::ParakeetBatch | SoniqoModel::Omnilingual) => 16 * GIB,
         LocalModel::Soniqo(SoniqoModel::Qwen3Small) => 16 * GIB,
-        LocalModel::Soniqo(SoniqoModel::Qwen3Large) => 32 * GIB,
         LocalModel::AppleSpeech(_) => 8 * GIB,
         LocalModel::Whisper(_) => 8 * GIB,
         LocalModel::Am(AmModel::WhisperLargeV3) => 16 * GIB,

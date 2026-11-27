@@ -13,10 +13,14 @@ fn parses_model_ids_and_repo_aliases() {
         "soniqo-qwen3-small".parse::<SoniqoModel>().unwrap(),
         SoniqoModel::Qwen3Small
     );
-    assert_eq!(
-        "soniqo-qwen3-large".parse::<SoniqoModel>().unwrap(),
-        SoniqoModel::Qwen3Large
-    );
+    assert!(matches!(
+        "soniqo-qwen3-large".parse::<SoniqoModel>(),
+        Err(Error::UnsupportedModel(ref id)) if id == "soniqo-qwen3-large"
+    ));
+    assert!(matches!(
+        "aufklarer/Qwen3-ASR-1.7B-MLX-8bit".parse::<SoniqoModel>(),
+        Err(Error::UnsupportedModel(ref id)) if id == "aufklarer/Qwen3-ASR-1.7B-MLX-8bit"
+    ));
 
     assert_eq!(
         SoniqoModel::ParakeetBatch.repo(),
@@ -50,7 +54,6 @@ fn language_support_per_model() {
     assert!(!SoniqoModel::ParakeetBatch.supports_language(&korean));
     assert!(SoniqoModel::Omnilingual.supports_language(&french));
     assert!(SoniqoModel::Qwen3Small.supports_language(&french));
-    assert!(SoniqoModel::Qwen3Large.supports_language(&french));
 }
 
 #[test]

@@ -318,10 +318,6 @@ const displayModelId = (model: string): string => {
     return "Qwen3 ASR 0.6B";
   }
 
-  if (model === "soniqo-qwen3-large") {
-    return "Qwen3 ASR 1.7B";
-  }
-
   if (model === "parakeet-tdt-0.6b-v3") {
     return "Parakeet TDT 0.6B V3";
   }

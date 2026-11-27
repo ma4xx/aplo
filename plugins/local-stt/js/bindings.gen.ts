@@ -239,8 +239,7 @@ export type SoniqoModel =
   | "soniqo-parakeet-streaming"
   | "soniqo-parakeet-batch"
   | "soniqo-omnilingual"
-  | "soniqo-qwen3-small"
-  | "soniqo-qwen3-large";
+  | "soniqo-qwen3-small";
 export type SttModelInfo = {
   key: LocalModel;
   display_name: string;

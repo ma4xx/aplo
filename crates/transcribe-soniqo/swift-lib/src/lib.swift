@@ -103,7 +103,6 @@ private enum SpeechModelKind: String, CaseIterable {
   case parakeetBatch = "soniqo-parakeet-batch"
   case omnilingual = "soniqo-omnilingual"
   case qwen3Small = "soniqo-qwen3-small"
-  case qwen3Large = "soniqo-qwen3-large"
 
   static func resolve(_ identifier: String) -> Self? {
     Self(rawValue: identifier) ?? Self.allCases.first(where: { $0.repo == identifier })
@@ -119,8 +118,6 @@ private enum SpeechModelKind: String, CaseIterable {
       return "Soniqo Omnilingual"
     case .qwen3Small:
       return "Soniqo Qwen3 0.6B"
-    case .qwen3Large:
-      return "Soniqo Qwen3 1.7B"
     }
   }
 
@@ -134,8 +131,6 @@ private enum SpeechModelKind: String, CaseIterable {
       return "aufklarer/Omnilingual-ASR-CTC-300M-CoreML-INT8-10s"
     case .qwen3Small:
       return "aufklarer/Qwen3-ASR-0.6B-MLX-4bit"
-    case .qwen3Large:
-      return "aufklarer/Qwen3-ASR-1.7B-MLX-8bit"
     }
   }
 
@@ -151,14 +146,14 @@ private enum SpeechModelKind: String, CaseIterable {
       return parakeetBatchMaximumChunkSeconds
     case .omnilingual:
       return 35
-    case .qwen3Small, .qwen3Large:
+    case .qwen3Small:
       return qwen3BatchChunkSeconds
     }
   }
 
   var usesLowEnergyChunking: Bool {
     switch self {
-    case .qwen3Small, .qwen3Large:
+    case .qwen3Small:
       return true
     case .parakeetStreaming, .parakeetBatch, .omnilingual:
       return false
@@ -169,7 +164,7 @@ private enum SpeechModelKind: String, CaseIterable {
     switch self {
     case .parakeetBatch:
       return parakeetBatchMinimumChunkSeconds
-    case .parakeetStreaming, .omnilingual, .qwen3Small, .qwen3Large:
+    case .parakeetStreaming, .omnilingual, .qwen3Small:
       return nil
     }
   }
@@ -178,7 +173,7 @@ private enum SpeechModelKind: String, CaseIterable {
     switch self {
     case .parakeetBatch:
       return parakeetBatchMaximumChunkSeconds
-    case .parakeetStreaming, .omnilingual, .qwen3Small, .qwen3Large:
+    case .parakeetStreaming, .omnilingual, .qwen3Small:
       return nil
     }
   }
@@ -213,7 +208,7 @@ private enum SpeechModelKind: String, CaseIterable {
         && Self.compiledCoreMLModelReady(
           at: directory.appendingPathComponent("omnilingual-ctc-300m-int8.mlmodelc")
         )
-    case .qwen3Small, .qwen3Large:
+    case .qwen3Small:
       return Self.regularFileExists(at: directory.appendingPathComponent("vocab.json"))
         && Self.regularFileExists(at: directory.appendingPathComponent("merges.txt"))
         && Self.regularFileExists(at: directory.appendingPathComponent("tokenizer_config.json"))
@@ -263,7 +258,7 @@ private enum SpeechModelKind: String, CaseIterable {
           progressHandler: progressHandler
         )
       )
-    case .qwen3Small, .qwen3Large:
+    case .qwen3Small:
       return .qwen3(
         try await Qwen3ASRModel.fromPretrained(
           modelId: repo,
@@ -327,7 +322,7 @@ private enum SpeechModelKind: String, CaseIterable {
         "tokenizer.model",
         "config.json",
       ]
-    case .qwen3Small, .qwen3Large:
+    case .qwen3Small:
       return [
         "vocab.json",
         "merges.txt",
@@ -1086,7 +1081,7 @@ private actor SoniqoBridge {
     kind: SpeechModelKind,
     language: String?
   ) -> String {
-    guard kind == .qwen3Small || kind == .qwen3Large else {
+    guard kind == .qwen3Small else {
       return chunks.joined(separator: " ")
     }
 

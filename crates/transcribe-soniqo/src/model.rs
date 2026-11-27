@@ -58,8 +58,6 @@ pub enum SoniqoModel {
     Omnilingual,
     #[serde(rename = "soniqo-qwen3-small")]
     Qwen3Small,
-    #[serde(rename = "soniqo-qwen3-large")]
-    Qwen3Large,
 }
 
 impl SoniqoModel {
@@ -74,7 +72,6 @@ impl SoniqoModel {
         Self::ParakeetBatch,
         Self::Omnilingual,
         Self::Qwen3Small,
-        Self::Qwen3Large,
     ];
 
     const SELECTABLE: &'static [Self] = &[Self::ParakeetStreaming, Self::ParakeetBatch];
@@ -93,7 +90,6 @@ impl SoniqoModel {
             Self::ParakeetBatch => "soniqo-parakeet-batch",
             Self::Omnilingual => "soniqo-omnilingual",
             Self::Qwen3Small => "soniqo-qwen3-small",
-            Self::Qwen3Large => "soniqo-qwen3-large",
         }
     }
 
@@ -103,7 +99,6 @@ impl SoniqoModel {
             Self::ParakeetBatch => "aufklarer/Parakeet-TDT-v3-CoreML-INT8-30s",
             Self::Omnilingual => "aufklarer/Omnilingual-ASR-CTC-300M-CoreML-INT8-10s",
             Self::Qwen3Small => "aufklarer/Qwen3-ASR-0.6B-MLX-4bit",
-            Self::Qwen3Large => "aufklarer/Qwen3-ASR-1.7B-MLX-8bit",
         }
     }
 
@@ -113,7 +108,6 @@ impl SoniqoModel {
             Self::ParakeetBatch => "Parakeet Batch",
             Self::Omnilingual => "Omnilingual ASR",
             Self::Qwen3Small => "Qwen3 ASR 0.6B",
-            Self::Qwen3Large => "Qwen3 ASR 1.7B",
         }
     }
 
@@ -125,7 +119,6 @@ impl SoniqoModel {
             }
             Self::Omnilingual => "Multilingual batch transcription.",
             Self::Qwen3Small => "Multilingual batch transcription.",
-            Self::Qwen3Large => "Multilingual batch transcription.",
         }
     }
 
@@ -134,8 +127,7 @@ impl SoniqoModel {
             Self::ParakeetStreaming => 120 * 1024 * 1024,
             Self::ParakeetBatch => 632 * 1024 * 1024,
             Self::Omnilingual => 300 * 1024 * 1024,
-            Self::Qwen3Small => 600 * 1024 * 1024,
-            Self::Qwen3Large => 1_700 * 1024 * 1024,
+            Self::Qwen3Small => 708_236_945,
         }
     }
 
@@ -149,7 +141,7 @@ impl SoniqoModel {
     }
 
     pub(crate) const fn requires_macos_15(self) -> bool {
-        matches!(self, Self::Qwen3Small | Self::Qwen3Large)
+        matches!(self, Self::Qwen3Small)
     }
 
     pub fn supports_live_on_current_platform(self) -> bool {
@@ -168,7 +160,7 @@ impl SoniqoModel {
             Self::ParakeetStreaming | Self::ParakeetBatch => {
                 anlg_language::is_parakeet_tdt_v3_language(language)
             }
-            Self::Omnilingual | Self::Qwen3Small | Self::Qwen3Large => true,
+            Self::Omnilingual | Self::Qwen3Small => true,
         }
     }
 
