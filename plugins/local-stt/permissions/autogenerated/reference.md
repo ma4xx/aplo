@@ -8,6 +8,7 @@ Default permissions for the plugin
 - `allow-is-model-downloaded`
 - `allow-is-model-downloading`
 - `allow-download-model`
+- `allow-set-download-source`
 - `allow-cancel-download`
 - `allow-delete-model`
 - `allow-start-server`
@@ -336,6 +337,32 @@ Enables the models_dir command without any pre-configured scope.
 <td>
 
 Denies the models_dir command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`local-stt:allow-set-download-source`
+
+</td>
+<td>
+
+Enables the set_download_source command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`local-stt:deny-set-download-source`
+
+</td>
+<td>
+
+Denies the set_download_source command without any pre-configured scope.
 
 </td>
 </tr>

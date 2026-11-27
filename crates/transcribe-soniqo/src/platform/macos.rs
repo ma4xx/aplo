@@ -12,6 +12,8 @@ swift!(fn _soniqo_model_cache_dir(model_id: &SRString) -> SRString);
 swift!(fn _soniqo_diarization_cache_dir() -> SRString);
 swift!(fn _soniqo_model_download_state(model_id: &SRString) -> SRString);
 swift!(fn _soniqo_model_start_download(model_id: &SRString) -> Bool);
+swift!(fn _soniqo_set_download_source(source: &SRString) -> Bool);
+swift!(fn _soniqo_get_download_source() -> SRString);
 swift!(fn _soniqo_model_reset(model_id: &SRString) -> Bool);
 swift!(fn _soniqo_transcribe_audio_file(
     model_id: &SRString,
@@ -109,6 +111,22 @@ pub(crate) fn start_model_download(model: SoniqoModel) -> Result<()> {
             model.as_str()
         )))
     }
+}
+
+pub(crate) fn set_download_source(source: &str) -> Result<()> {
+    let source = sr_string(source);
+    if unsafe { _soniqo_set_download_source(&source) } {
+        Ok(())
+    } else {
+        Err(Error::Bridge(
+            "failed to update Soniqo download source".to_string(),
+        ))
+    }
+}
+
+pub(crate) fn download_source() -> Result<String> {
+    let source = unsafe { _soniqo_get_download_source() };
+    Ok(source.as_str().to_string())
 }
 
 pub(crate) fn reset_model(model: SoniqoModel) -> Result<()> {

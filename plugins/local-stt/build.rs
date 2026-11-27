@@ -3,6 +3,7 @@ const COMMANDS: &[&str] = &[
     "is_model_downloaded",
     "is_model_downloading",
     "download_model",
+    "set_download_source",
     "cancel_download",
     "delete_model",
     "start_server",

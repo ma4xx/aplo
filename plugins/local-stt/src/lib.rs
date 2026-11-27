@@ -46,6 +46,7 @@ fn make_specta_builder<R: tauri::Runtime>() -> tauri_specta::Builder<R> {
             commands::is_model_downloaded::<Wry>,
             commands::is_model_downloading::<Wry>,
             commands::download_model::<Wry>,
+            commands::set_download_source::<Wry>,
             commands::cancel_download::<Wry>,
             commands::delete_model::<Wry>,
             commands::get_server_for_model::<Wry>,

@@ -369,3 +369,21 @@ fn live_response_keeps_source_channel() {
 
     assert_eq!(channel_index, vec![1, 2]);
 }
+
+#[test]
+fn download_source_round_trips_and_defaults_to_modelscope() {
+    if !cfg!(all(target_os = "macos", target_arch = "aarch64")) {
+        return;
+    }
+
+    assert_eq!(download_source().unwrap(), DEFAULT_DOWNLOAD_SOURCE);
+
+    set_download_source("huggingface").unwrap();
+    assert_eq!(download_source().unwrap(), "huggingface");
+
+    set_download_source("https://mirror.example.com").unwrap();
+    assert_eq!(download_source().unwrap(), "https://mirror.example.com");
+
+    set_download_source("   ").unwrap();
+    assert_eq!(download_source().unwrap(), DEFAULT_DOWNLOAD_SOURCE);
+}

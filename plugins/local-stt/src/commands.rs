@@ -85,6 +85,18 @@ pub async fn download_model<R: tauri::Runtime>(
 
 #[tauri::command]
 #[specta::specta]
+pub async fn set_download_source<R: tauri::Runtime>(
+    app: tauri::AppHandle<R>,
+    source: String,
+) -> Result<(), String> {
+    app.local_stt()
+        .set_download_source(source)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+#[specta::specta]
 pub async fn cancel_download<R: tauri::Runtime>(
     app: tauri::AppHandle<R>,
     model: LocalModel,

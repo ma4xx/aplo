@@ -21,6 +21,14 @@ pub(crate) fn start_model_download(_model: SoniqoModel) -> Result<()> {
     Err(Error::UnsupportedPlatform)
 }
 
+pub(crate) fn set_download_source(_source: &str) -> Result<()> {
+    Err(Error::UnsupportedPlatform)
+}
+
+pub(crate) fn download_source() -> Result<String> {
+    Err(Error::UnsupportedPlatform)
+}
+
 pub(crate) fn reset_model(_model: SoniqoModel) -> Result<()> {
     Err(Error::UnsupportedPlatform)
 }

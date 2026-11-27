@@ -5,6 +5,7 @@ permissions = [
     "allow-is-model-downloaded",
     "allow-is-model-downloading",
     "allow-download-model",
+    "allow-set-download-source",
     "allow-cancel-download",
     "allow-delete-model",
     "allow-start-server",

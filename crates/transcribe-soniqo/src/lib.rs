@@ -12,7 +12,13 @@ mod responses;
 mod streaming_offline;
 mod types;
 
+pub use download_error::{
+    DOWNLOAD_ERROR_PREFIX_DISK_WRITE, DOWNLOAD_ERROR_PREFIX_NETWORK,
+    DOWNLOAD_ERROR_PREFIX_TIMEOUT, DOWNLOAD_ERROR_PREFIX_VERIFICATION,
+};
 pub use error::{Error, Result};
+
+pub const DEFAULT_DOWNLOAD_SOURCE: &str = "modelscope";
 pub use model::{
     LOCAL_BASE_URL, SoniqoModel, is_local_base_url, is_loopback_http_base_url,
     local_model_from_request,
@@ -55,6 +61,20 @@ pub fn model_download_state(model: SoniqoModel) -> Result<ModelDownloadState> {
 pub fn start_model_download(model: SoniqoModel) -> Result<()> {
     ensure_supported_platform(model)?;
     platform::start_model_download(model)
+}
+
+pub fn set_download_source(source: &str) -> Result<()> {
+    if !cfg!(all(target_os = "macos", target_arch = "aarch64")) {
+        return Err(Error::UnsupportedPlatform);
+    }
+    platform::set_download_source(source)
+}
+
+pub fn download_source() -> Result<String> {
+    if !cfg!(all(target_os = "macos", target_arch = "aarch64")) {
+        return Err(Error::UnsupportedPlatform);
+    }
+    platform::download_source()
 }
 
 pub fn reset_model(model: SoniqoModel) -> Result<()> {

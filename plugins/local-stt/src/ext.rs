@@ -100,6 +100,14 @@ impl<'a, R: Runtime, M: Manager<R>> LocalStt<'a, R, M> {
         }
     }
 
+    pub async fn set_download_source(&self, source: String) -> Result<(), crate::Error> {
+        run_soniqo_blocking(
+            move || anlg_transcribe_soniqo::set_download_source(&source),
+            crate::Error::ServerStartFailed,
+        )
+        .await
+    }
+
     pub async fn get_supervisor(&self) -> Result<supervisor::SupervisorRef, crate::Error> {
         let state = self.manager.state::<crate::SharedState>();
         let guard = state.lock().await;

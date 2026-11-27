@@ -295,7 +295,27 @@ private enum SpeechModelKind: String, CaseIterable {
     }
   }
 
-  func downloadAssets(progressHandler: ((Double, String) -> Void)?) async throws {
+  func downloadAssets(
+    downloadSource: String = Qwen3DownloadSource.defaultSetting,
+    progressHandler: ((Double, String) -> Void)?
+  ) async throws {
+    if self == .qwen3Small {
+      let directory = try cacheDirectoryURL()
+      let vadDirectory = try HuggingFaceDownloader.getCacheDirectory(
+        for: sileroVadRepo
+      )
+      try await Qwen3ModelDownloader.downloadQwen3Small(
+        asrDirectory: directory,
+        vadDirectory: vadDirectory,
+        sourceSetting: downloadSource,
+        progressHandler: progressHandler
+      )
+      guard filesReady() else {
+        throw SoniqoBridgeError.message("Downloaded \(label) files are incomplete.")
+      }
+      return
+    }
+
     let directory = try cacheDirectoryURL()
     let speechWeight: Double
     switch self {
@@ -331,17 +351,6 @@ private enum SpeechModelKind: String, CaseIterable {
         offlineMode: Self.community1FilesReady()
       ) { fraction in
         progressHandler?(0.9 + fraction * 0.1, "Downloading speaker model...")
-      }
-    } else if self == .qwen3Small {
-      let vadDirectory = try HuggingFaceDownloader.getCacheDirectory(
-        for: sileroVadRepo
-      )
-      try await HuggingFaceDownloader.downloadWeights(
-        modelId: sileroVadRepo,
-        to: vadDirectory,
-        offlineMode: Self.sileroVadFilesReady()
-      ) { fraction in
-        progressHandler?(0.98 + fraction * 0.02, "Downloading voice activity model...")
       }
     }
 
@@ -918,10 +927,21 @@ private actor SoniqoBridge {
   private var nextModelLoadGeneration: UInt64 = 0
   private var nextModelEvictionGeneration: UInt64 = 0
   private var downloadStates: [SpeechModelKind: ModelDownloadPayload] = [:]
+  private var downloadSourceSetting: String = Qwen3DownloadSource.defaultSetting
   private var activeStreamingSessions: [TranscriptSource: LiveSession] = [:]
   private var activeStreamingModel: SpeechModelKind?
   private var pendingStreamingModel: SpeechModelKind?
   private var liveSessionIdentity = LiveSessionIdentity()
+
+  func setDownloadSource(_ source: String) -> Bool {
+    let trimmed = source.trimmingCharacters(in: .whitespacesAndNewlines)
+    downloadSourceSetting = trimmed.isEmpty ? Qwen3DownloadSource.defaultSetting : trimmed
+    return true
+  }
+
+  func currentDownloadSource() -> String {
+    downloadSourceSetting
+  }
 
   func cacheDirectory(modelId: String) -> String {
     guard let kind = SpeechModelKind.resolve(modelId) else {
@@ -987,8 +1007,9 @@ private actor SoniqoBridge {
 
     nextModelLoadGeneration &+= 1
     let generation = nextModelLoadGeneration
+    let configuredDownloadSource = downloadSourceSetting
     let task = Task.detached(priority: .utility) {
-      try await kind.downloadAssets { fraction, status in
+      try await kind.downloadAssets(downloadSource: configuredDownloadSource) { fraction, status in
         Task {
           await SoniqoBridge.shared.updateDownloadProgress(
             kind: kind,
@@ -1785,6 +1806,21 @@ public func _soniqo_model_start_download(modelId: SRString) -> Bool {
   waitForValue {
     await SoniqoBridge.shared.startModelDownload(modelId: modelId.toString())
   }
+}
+
+@_cdecl("_soniqo_set_download_source")
+public func _soniqo_set_download_source(source: SRString) -> Bool {
+  waitForValue {
+    await SoniqoBridge.shared.setDownloadSource(source.toString())
+  }
+}
+
+@_cdecl("_soniqo_get_download_source")
+public func _soniqo_get_download_source() -> SRString {
+  SRString(
+    waitForValue {
+      await SoniqoBridge.shared.currentDownloadSource()
+    })
 }
 
 @_cdecl("_soniqo_model_reset")
