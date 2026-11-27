@@ -74,7 +74,11 @@ impl SoniqoModel {
         Self::Qwen3Small,
     ];
 
-    const SELECTABLE: &'static [Self] = &[Self::ParakeetStreaming, Self::ParakeetBatch];
+    const SELECTABLE: &'static [Self] = &[
+        Self::ParakeetStreaming,
+        Self::ParakeetBatch,
+        Self::Qwen3Small,
+    ];
 
     pub const fn all() -> &'static [Self] {
         Self::ALL
@@ -118,7 +122,7 @@ impl SoniqoModel {
                 "Batch transcription with on-device speaker labels for 25 European languages."
             }
             Self::Omnilingual => "Multilingual batch transcription.",
-            Self::Qwen3Small => "Multilingual batch transcription.",
+            Self::Qwen3Small => "Multilingual realtime and batch transcription.",
         }
     }
 
@@ -132,7 +136,7 @@ impl SoniqoModel {
     }
 
     pub const fn supports_live(self) -> bool {
-        matches!(self, Self::ParakeetStreaming)
+        matches!(self, Self::ParakeetStreaming | Self::Qwen3Small)
     }
 
     pub fn is_available_on_current_platform(self) -> bool {

@@ -4080,7 +4080,7 @@ describe("useStartListening", () => {
     useSTTConnectionMock.mockReturnValue({
       conn: {
         provider: "anarlog",
-        model: "soniqo-qwen3-small",
+        model: "soniqo-parakeet-batch",
         baseUrl: "http://localhost:8080",
         apiKey: "",
       },

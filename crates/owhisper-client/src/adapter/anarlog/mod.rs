@@ -58,6 +58,9 @@ fn soniqo_language_support(
 
     match model {
         "soniqo-parakeet-streaming" => Some(parakeet_language_support(languages)),
+        "soniqo-qwen3-small" => Some(LanguageSupport::Supported {
+            quality: LanguageQuality::NoData,
+        }),
         "soniqo-parakeet-batch" => Some(if live {
             LanguageSupport::NotSupported
         } else {

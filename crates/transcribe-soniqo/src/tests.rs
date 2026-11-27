@@ -63,7 +63,11 @@ fn live_support_is_gated_by_platform() {
         cfg!(all(target_os = "macos", target_arch = "aarch64")),
     );
     assert!(!SoniqoModel::ParakeetBatch.supports_live_on_current_platform());
-    assert!(!SoniqoModel::Qwen3Small.supports_live_on_current_platform());
+    assert_eq!(
+        SoniqoModel::Qwen3Small.supports_live_on_current_platform(),
+        cfg!(all(target_os = "macos", target_arch = "aarch64"))
+            && crate::model::is_macos_15_or_newer(),
+    );
 }
 
 #[test]
@@ -90,10 +94,11 @@ fn qwen3_small_availability_tracks_macos_15_runtime_check() {
         let cache_dir = model_cache_dir(SoniqoModel::Qwen3Small)
             .expect("Qwen3Small cache dir should resolve on macOS 15+");
         assert!(!cache_dir.as_os_str().is_empty());
+        assert!(SoniqoModel::Qwen3Small.supports_live_on_current_platform());
 
-        let live_error = LiveTranscriptionSession::start(SoniqoModel::Qwen3Small)
+        let live_error = LiveTranscriptionSession::start(SoniqoModel::ParakeetBatch)
             .err()
-            .expect("Qwen3Small should not support realtime transcription");
+            .expect("ParakeetBatch should not support realtime transcription");
         assert!(matches!(live_error, Error::Bridge(_)));
     }
 }

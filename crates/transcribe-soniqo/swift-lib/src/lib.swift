@@ -27,6 +27,16 @@ private let qwen3BatchChunkSearchExpandSeconds = 5.0
 private let qwen3BatchChunkEnergyWindowSeconds = 0.1
 private let qwen3BatchMaxTokensPerChunk = 8192
 private let qwen3BatchNoRepeatNgramSize = 6
+private let qwen3LiveSampleRate = 16_000
+private let qwen3LiveMinSilenceSeconds: Float = 0.5
+private let qwen3LiveMinSpeechSeconds: Float = 0.25
+private let qwen3LivePreRollSeconds = 0.2
+private let qwen3LivePostRollSeconds = 0.15
+private let qwen3LiveMaxUtteranceSeconds = 30.0
+private let qwen3LiveForceSplitSearchSeconds = 1.5
+private let qwen3LiveForceSplitWindowSeconds = 0.1
+private let qwen3LiveIdleRetentionSeconds = 1.0
+private let sileroVadRepo = SileroVADModel.defaultModelId
 private let community1DiarizationRepo = Community1DiarizationPipeline.defaultModelId
 
 private let qwen3LanguageCodeToName: [String: String] = [
@@ -135,7 +145,7 @@ private enum SpeechModelKind: String, CaseIterable {
   }
 
   var isStreamingCapable: Bool {
-    self == .parakeetStreaming
+    self == .parakeetStreaming || self == .qwen3Small
   }
 
   var fileTranscriptionChunkSeconds: Double? {
@@ -187,7 +197,14 @@ private enum SpeechModelKind: String, CaseIterable {
   }
 
   func filesReady() -> Bool {
-    speechFilesReady() && (self != .parakeetBatch || Self.community1FilesReady())
+    switch self {
+    case .parakeetBatch:
+      return speechFilesReady() && Self.community1FilesReady()
+    case .qwen3Small:
+      return speechFilesReady() && Self.sileroVadFilesReady()
+    case .parakeetStreaming, .omnilingual:
+      return speechFilesReady()
+    }
   }
 
   private func speechFilesReady() -> Bool {
@@ -259,19 +276,36 @@ private enum SpeechModelKind: String, CaseIterable {
         )
       )
     case .qwen3Small:
-      return .qwen3(
-        try await Qwen3ASRModel.fromPretrained(
-          modelId: repo,
-          offlineMode: offlineMode,
-          progressHandler: progressHandler
-        )
+      let model = try await Qwen3ASRModel.fromPretrained(
+        modelId: repo,
+        offlineMode: offlineMode,
+        progressHandler: { fraction, status in
+          progressHandler?(fraction * 0.98, status)
+        }
       )
+      let vad = try await SileroVADModel.fromPretrained(
+        modelId: sileroVadRepo,
+        engine: .mlx,
+        offlineMode: Self.sileroVadFilesReady(),
+        progressHandler: { fraction, status in
+          progressHandler?(0.98 + fraction * 0.02, status)
+        }
+      )
+      return .qwen3(model, vad)
     }
   }
 
   func downloadAssets(progressHandler: ((Double, String) -> Void)?) async throws {
     let directory = try cacheDirectoryURL()
-    let speechWeight = self == .parakeetBatch ? 0.9 : 1.0
+    let speechWeight: Double
+    switch self {
+    case .parakeetBatch:
+      speechWeight = 0.9
+    case .qwen3Small:
+      speechWeight = 0.98
+    case .parakeetStreaming, .omnilingual:
+      speechWeight = 1.0
+    }
     try await HuggingFaceDownloader.downloadWeights(
       modelId: repo,
       to: directory,
@@ -297,6 +331,17 @@ private enum SpeechModelKind: String, CaseIterable {
         offlineMode: Self.community1FilesReady()
       ) { fraction in
         progressHandler?(0.9 + fraction * 0.1, "Downloading speaker model...")
+      }
+    } else if self == .qwen3Small {
+      let vadDirectory = try HuggingFaceDownloader.getCacheDirectory(
+        for: sileroVadRepo
+      )
+      try await HuggingFaceDownloader.downloadWeights(
+        modelId: sileroVadRepo,
+        to: vadDirectory,
+        offlineMode: Self.sileroVadFilesReady()
+      ) { fraction in
+        progressHandler?(0.98 + fraction * 0.02, "Downloading voice activity model...")
       }
     }
 
@@ -368,6 +413,19 @@ private enum SpeechModelKind: String, CaseIterable {
       && compiledCoreMLModelReady(at: directory.appendingPathComponent("embedding.mlmodelc"))
   }
 
+  private static func sileroVadFilesReady() -> Bool {
+    guard
+      let directory = try? HuggingFaceDownloader.getCacheDirectory(
+        for: sileroVadRepo
+      )
+    else {
+      return false
+    }
+
+    return regularFileExists(at: directory.appendingPathComponent("config.json"))
+      && regularFileExists(at: directory.appendingPathComponent("model.safetensors"))
+  }
+
   private static func directoryContainsFile(withExtension pathExtension: String, in directory: URL)
     -> Bool
   {
@@ -417,19 +475,264 @@ private enum SpeechModelKind: String, CaseIterable {
   }
 }
 
+private struct LiveTranscriptChunk {
+  let text: String
+  let isFinal: Bool
+}
+
+private final class Qwen3LiveSession {
+  private let model: LoadedSpeechModel
+  private let vadProcessor: StreamingVADProcessor
+  private let sampleRate = qwen3LiveSampleRate
+  private let preRollSamples: Int
+  private let postRollSamples: Int
+  private let minAudioSamples: Int
+  private let maxUtteranceSamples: Int
+  private let forceSplitSearchSamples: Int
+  private let forceSplitWindowSamples: Int
+  private let idleRetentionSamples: Int
+
+  private var audioBuffer: [Float] = []
+  private var bufferStartSample = 0
+  private var totalSamplesReceived = 0
+  private var activeSpeechStartSample: Int?
+  private var lastEmittedEndSample = 0
+
+  init(model: LoadedSpeechModel, vad: SileroVADModel) {
+    self.model = model
+    let vadConfig = VADConfig(
+      onset: VADConfig.sileroDefault.onset,
+      offset: VADConfig.sileroDefault.offset,
+      minSpeechDuration: qwen3LiveMinSpeechSeconds,
+      minSilenceDuration: qwen3LiveMinSilenceSeconds,
+      windowDuration: VADConfig.sileroDefault.windowDuration,
+      stepRatio: VADConfig.sileroDefault.stepRatio
+    )
+    self.vadProcessor = StreamingVADProcessor(model: vad, config: vadConfig)
+    self.preRollSamples = Int((Double(sampleRate) * qwen3LivePreRollSeconds).rounded())
+    self.postRollSamples = Int((Double(sampleRate) * qwen3LivePostRollSeconds).rounded())
+    self.minAudioSamples = sampleRate / 10
+    self.maxUtteranceSamples = Int((Double(sampleRate) * qwen3LiveMaxUtteranceSeconds).rounded())
+    self.forceSplitSearchSamples = Int(
+      (Double(sampleRate) * qwen3LiveForceSplitSearchSeconds).rounded()
+    )
+    self.forceSplitWindowSamples = max(
+      1,
+      Int((Double(sampleRate) * qwen3LiveForceSplitWindowSeconds).rounded())
+    )
+    self.idleRetentionSamples = Int((Double(sampleRate) * qwen3LiveIdleRetentionSeconds).rounded())
+  }
+
+  func pushAudio(_ samples: [Float]) throws -> [LiveTranscriptChunk] {
+    guard !samples.isEmpty else {
+      return []
+    }
+
+    audioBuffer.append(contentsOf: samples)
+    totalSamplesReceived += samples.count
+
+    let events = vadProcessor.process(samples: samples)
+    var partials: [LiveTranscriptChunk] = []
+    try handleEvents(events, partials: &partials)
+
+    while let speechStart = activeSpeechStartSample,
+      totalSamplesReceived - speechStart >= maxUtteranceSamples
+    {
+      let cutSample = bestForceSplitSample(speechStart: speechStart)
+      if let chunk = try transcribeRange(startSample: speechStart, endSample: cutSample) {
+        partials.append(chunk)
+      }
+      lastEmittedEndSample = max(lastEmittedEndSample, cutSample)
+      activeSpeechStartSample = cutSample
+    }
+
+    trimBuffer()
+    return partials
+  }
+
+  func finalize() throws -> [LiveTranscriptChunk] {
+    var partials: [LiveTranscriptChunk] = []
+    let events = vadProcessor.flush()
+    try handleEvents(events, partials: &partials)
+
+    if let speechStart = activeSpeechStartSample {
+      try emitSegment(startSample: speechStart, endSample: totalSamplesReceived, partials: &partials)
+      activeSpeechStartSample = nil
+    }
+
+    audioBuffer.removeAll(keepingCapacity: false)
+    bufferStartSample = totalSamplesReceived
+    lastEmittedEndSample = totalSamplesReceived
+    return partials
+  }
+
+  private func handleEvents(_ events: [VADEvent], partials: inout [LiveTranscriptChunk]) throws {
+    for event in events {
+      switch event {
+      case .speechStarted(let time):
+        if activeSpeechStartSample == nil {
+          let rawStart = sampleIndex(forSeconds: time)
+          activeSpeechStartSample = max(
+            lastEmittedEndSample,
+            max(bufferStartSample, rawStart - preRollSamples)
+          )
+        }
+      case .speechEnded(let segment):
+        let rawStart = sampleIndex(forSeconds: segment.startTime)
+        let rawEnd = sampleIndex(forSeconds: segment.endTime)
+        let startSample =
+          activeSpeechStartSample
+          ?? max(lastEmittedEndSample, max(bufferStartSample, rawStart - preRollSamples))
+        let endSample = min(totalSamplesReceived, max(startSample, rawEnd + postRollSamples))
+        try emitSegment(startSample: startSample, endSample: endSample, partials: &partials)
+        activeSpeechStartSample = nil
+      }
+    }
+  }
+
+  private func emitSegment(
+    startSample: Int,
+    endSample: Int,
+    partials: inout [LiveTranscriptChunk]
+  ) throws {
+    var cursor = max(startSample, lastEmittedEndSample)
+    let limit = min(endSample, totalSamplesReceived)
+
+    while limit - cursor > maxUtteranceSamples {
+      let cutSample = bestForceSplitSample(speechStart: cursor, upperBound: limit)
+      if let chunk = try transcribeRange(startSample: cursor, endSample: cutSample) {
+        partials.append(chunk)
+      }
+      lastEmittedEndSample = max(lastEmittedEndSample, cutSample)
+      cursor = cutSample
+    }
+
+    if let chunk = try transcribeRange(startSample: cursor, endSample: limit) {
+      partials.append(chunk)
+    }
+    lastEmittedEndSample = max(lastEmittedEndSample, limit)
+  }
+
+  private func bestForceSplitSample(speechStart: Int, upperBound: Int? = nil) -> Int {
+    let targetEnd = min(upperBound ?? totalSamplesReceived, speechStart + maxUtteranceSamples)
+    let searchStart = max(speechStart + sampleRate, targetEnd - forceSplitSearchSamples)
+    let localSearchStart = max(0, searchStart - bufferStartSample)
+    let localSearchEnd = min(audioBuffer.count, targetEnd - bufferStartSample)
+
+    guard localSearchEnd - localSearchStart > forceSplitWindowSamples else {
+      return targetEnd
+    }
+
+    var windowSum = 0.0
+    for index in localSearchStart..<(localSearchStart + forceSplitWindowSamples) {
+      let value = Double(audioBuffer[index])
+      windowSum += value * value
+    }
+
+    var bestSum = windowSum
+    var bestLocalStart = localSearchStart
+
+    for index in (localSearchStart + forceSplitWindowSamples)..<localSearchEnd {
+      let addValue = Double(audioBuffer[index])
+      let removeValue = Double(audioBuffer[index - forceSplitWindowSamples])
+      windowSum += addValue * addValue - removeValue * removeValue
+      let candidateStart = index - forceSplitWindowSamples + 1
+      if windowSum < bestSum {
+        bestSum = windowSum
+        bestLocalStart = candidateStart
+      }
+    }
+
+    return max(
+      speechStart + sampleRate,
+      bufferStartSample + bestLocalStart + forceSplitWindowSamples / 2
+    )
+  }
+
+  private func transcribeRange(startSample: Int, endSample: Int) throws -> LiveTranscriptChunk? {
+    let clampedStart = max(startSample, bufferStartSample)
+    let clampedEnd = min(endSample, totalSamplesReceived)
+    guard clampedEnd - clampedStart >= minAudioSamples else {
+      return nil
+    }
+
+    let localStart = clampedStart - bufferStartSample
+    let localEnd = clampedEnd - bufferStartSample
+    let slice = Array(audioBuffer[localStart..<localEnd])
+
+    let text = try autoreleasepool {
+      try model.transcribe(audio: slice, sampleRate: sampleRate, language: nil)
+    }
+    let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !trimmed.isEmpty else {
+      return nil
+    }
+    return LiveTranscriptChunk(text: trimmed, isFinal: true)
+  }
+
+  private func trimBuffer() {
+    let keepFrom: Int
+    if let speechStart = activeSpeechStartSample {
+      keepFrom = speechStart
+    } else {
+      keepFrom = max(lastEmittedEndSample, totalSamplesReceived - idleRetentionSamples)
+    }
+
+    let dropCount = min(audioBuffer.count, max(0, keepFrom - bufferStartSample))
+    if dropCount > 0 {
+      audioBuffer.removeFirst(dropCount)
+      bufferStartSample += dropCount
+    }
+  }
+
+  private func sampleIndex(forSeconds seconds: Float) -> Int {
+    max(0, Int((Double(seconds) * Double(sampleRate)).rounded()))
+  }
+}
+
+private enum LiveSession {
+  case parakeet(StreamingSession)
+  case qwen3(Qwen3LiveSession)
+
+  func pushAudio(_ samples: [Float]) throws -> [LiveTranscriptChunk] {
+    switch self {
+    case .parakeet(let session):
+      return try session.pushAudio(samples).map {
+        LiveTranscriptChunk(text: $0.text, isFinal: $0.isFinal)
+      }
+    case .qwen3(let session):
+      return try session.pushAudio(samples)
+    }
+  }
+
+  func finalize() throws -> [LiveTranscriptChunk] {
+    switch self {
+    case .parakeet(let session):
+      return try session.finalize().map {
+        LiveTranscriptChunk(text: $0.text, isFinal: $0.isFinal)
+      }
+    case .qwen3(let session):
+      return try session.finalize()
+    }
+  }
+}
+
 private enum LoadedSpeechModel {
   case streaming(ParakeetStreamingASRModel)
   case parakeetBatch(ParakeetASRModel, Community1DiarizationPipeline)
   case omnilingual(OmnilingualASRModel)
-  case qwen3(Qwen3ASRModel)
+  case qwen3(Qwen3ASRModel, SileroVADModel)
 
-  func asStreamingModel() throws -> ParakeetStreamingASRModel {
-    guard case .streaming(let model) = self else {
+  func createLiveSession() throws -> LiveSession {
+    switch self {
+    case .streaming(let model):
+      return .parakeet(try model.createSession())
+    case .qwen3(_, let vad):
+      return .qwen3(Qwen3LiveSession(model: self, vad: vad.makeIndependentStream()))
+    case .parakeetBatch, .omnilingual:
       throw SoniqoBridgeError.message(
         "The selected Soniqo model does not support realtime transcription.")
     }
-
-    return model
   }
 
   func asDiarizationPipeline() throws -> Community1DiarizationPipeline {
@@ -452,7 +755,7 @@ private enum LoadedSpeechModel {
       return try model.transcribeAudio(audio, sampleRate: sampleRate, language: languageHint)
     case .omnilingual(let model):
       return try model.transcribeAudio(audio, sampleRate: sampleRate)
-    case .qwen3(let model):
+    case .qwen3(let model, _):
       let qwen3Language = normalizeQwen3Language(languageHint)
       let options = Qwen3DecodingOptions(
         maxTokens: qwen3BatchMaxTokensPerChunk,
@@ -527,7 +830,7 @@ private func encodeFileTranscriptionJSON(
 }
 
 private func encodeLiveAppendJSON(
-  partials: [ParakeetStreamingASRModel.PartialTranscript],
+  partials: [LiveTranscriptChunk],
   source: String,
   error: String? = nil
 ) -> String {
@@ -615,7 +918,7 @@ private actor SoniqoBridge {
   private var nextModelLoadGeneration: UInt64 = 0
   private var nextModelEvictionGeneration: UInt64 = 0
   private var downloadStates: [SpeechModelKind: ModelDownloadPayload] = [:]
-  private var activeStreamingSessions: [TranscriptSource: StreamingSession] = [:]
+  private var activeStreamingSessions: [TranscriptSource: LiveSession] = [:]
   private var activeStreamingModel: SpeechModelKind?
   private var pendingStreamingModel: SpeechModelKind?
   private var liveSessionIdentity = LiveSessionIdentity()
@@ -804,7 +1107,7 @@ private actor SoniqoBridge {
       }
 
       pendingStreamingModel = kind
-      let model = try await ensureModelLoaded(kind).asStreamingModel()
+      let model = try await ensureModelLoaded(kind)
       guard liveSessionIdentity.isCurrent(generation: request.generation) else {
         if activeStreamingModel != kind && pendingStreamingModel != kind {
           markModelIdle(kind)
@@ -818,9 +1121,9 @@ private actor SoniqoBridge {
         )
       }
 
-      let sessions: [TranscriptSource: StreamingSession] = [
-        .microphone: try model.createSession(),
-        .system: try model.createSession(),
+      let sessions: [TranscriptSource: LiveSession] = [
+        .microphone: try model.createLiveSession(),
+        .system: try model.createLiveSession(),
       ]
       guard
         liveSessionIdentity.activate(

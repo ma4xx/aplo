@@ -49,7 +49,8 @@ describe("getOnDeviceTranscriptionMode", () => {
       languages: undefined,
       expected: "live",
     },
-    { model: "soniqo-qwen3-small", languages: undefined, expected: "batch" },
+    { model: "soniqo-qwen3-small", languages: undefined, expected: "live" },
+    { model: "soniqo-parakeet-batch", languages: undefined, expected: "batch" },
     {
       model: "soniqo-parakeet-streaming",
       languages: ["ko"],
@@ -197,6 +198,7 @@ describe("isLocalFileSttModel", () => {
 describe("isRealtimeLocalModel", () => {
   test.each([
     { model: "soniqo-parakeet-streaming", expected: true },
+    { model: "soniqo-qwen3-small", expected: true },
     { model: "apple-speech", expected: true },
     { model: "soniqo-parakeet-batch", expected: false },
     { model: "am-parakeet-v3", expected: false },
@@ -363,6 +365,11 @@ describe("getOnDeviceTranscriptionConfig", () => {
       model: "soniqo-parakeet-streaming",
       languages: ["de"],
       expected: { languages: ["de"], transcriptionMode: "live" },
+    },
+    {
+      model: "soniqo-qwen3-small",
+      languages: ["zh", "en"],
+      expected: { languages: ["zh"], transcriptionMode: "live" },
     },
   ])(
     "$model with $languages -> $expected",

@@ -61,6 +61,10 @@ export function canAppleSpeechTranscribe(language: string) {
 }
 
 function liveLanguageCodesForModel(model: string | null | undefined) {
+  if (model === "soniqo-qwen3-small") {
+    return null;
+  }
+
   return model === "apple-speech"
     ? APPLE_SPEECH_LANGUAGE_CODES
     : SONIQO_STREAMING_LANGUAGE_CODES;
@@ -180,7 +184,11 @@ export function isConfiguredSttModel(
 }
 
 export function isRealtimeLocalModel(model?: string | null) {
-  return model === "soniqo-parakeet-streaming" || model === "apple-speech";
+  return (
+    model === "soniqo-parakeet-streaming" ||
+    model === "soniqo-qwen3-small" ||
+    model === "apple-speech"
+  );
 }
 
 export function getSttModelTranscriptionMode(
@@ -367,6 +375,13 @@ export function getOnDeviceTranscriptionConfig(
   }
 
   const liveLanguageCodes = liveLanguageCodesForModel(model);
+  if (!liveLanguageCodes) {
+    return {
+      languages: languages.length > 0 ? [languages[0]] : [],
+      transcriptionMode: "live",
+    };
+  }
+
   const supportedLiveLanguages = languages.filter((language) =>
     liveLanguageCodes.has(baseLanguageCode(language)),
   );

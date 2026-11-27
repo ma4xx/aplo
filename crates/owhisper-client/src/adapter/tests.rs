@@ -438,9 +438,12 @@ fn test_anarlog_soniqo_live_rejects_batch_only_models() {
     use anlg_language::ISO639::*;
 
     let fr: Vec<anlg_language::Language> = vec![Fr.into()];
+    let zh: Vec<anlg_language::Language> = vec![Zh.into()];
 
     assert!(!AdapterKind::Anarlog.is_supported_languages_live(&fr, Some("soniqo-parakeet-batch")));
-    assert!(!AdapterKind::Anarlog.is_supported_languages_live(&fr, Some("soniqo-qwen3-small")));
+    assert!(!AdapterKind::Anarlog.is_supported_languages_live(&fr, Some("soniqo-omnilingual")));
+    assert!(AdapterKind::Anarlog.is_supported_languages_live(&fr, Some("soniqo-qwen3-small")));
+    assert!(AdapterKind::Anarlog.is_supported_languages_live(&zh, Some("soniqo-qwen3-small")));
 }
 
 #[test]
