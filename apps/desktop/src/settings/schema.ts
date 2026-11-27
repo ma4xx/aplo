@@ -359,6 +359,11 @@ export const SETTING_DEFINITIONS = {
     path: ["ai", "local_stt_model_path"],
     default: "" as string,
   },
+  local_stt_download_source: {
+    type: "string",
+    path: ["ai", "local_stt_download_source"],
+    default: "modelscope" as string,
+  },
   timezone: {
     type: "string",
     path: ["general", "timezone"],

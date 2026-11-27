@@ -5,4 +5,13 @@ import type { LocalModel } from "@anlg/plugin-local-stt";
 export const usePendingSttSelection = create<{
   selection: { provider: string; model: LocalModel } | null;
   queuedDownloads: LocalModel[];
-}>()(() => ({ selection: null, queuedDownloads: [] }));
+  resumableProgress: Partial<Record<LocalModel, number>>;
+  downloadErrors: Partial<Record<LocalModel, string>>;
+  cancelledDownloads: LocalModel[];
+}>()(() => ({
+  selection: null,
+  queuedDownloads: [],
+  resumableProgress: {},
+  downloadErrors: {},
+  cancelledDownloads: [],
+}));

@@ -17,27 +17,37 @@ msgstr ""
 msgid ""
 "- Ensure LM Studio server is **running.** (Default port is 1234)\n"
 "- Enable **CORS** in LM Studio config."
-msgstr "- 确认 LM Studio 服务器已**运行**。（默认端口 1234）\n- 在 LM Studio 设置里打开 **CORS**。"
+msgstr ""
+"- 确认 LM Studio 服务器已**运行**。（默认端口 1234）\n"
+"- 在 LM Studio 设置里打开 **CORS**。"
 
 #: src/settings/ai/llm/configure.tsx
 msgid ""
 "- Ensure Ollama is **running** (`ollama serve`)\n"
 "- Pull a model first (`ollama pull llama3.2`)"
-msgstr "- 确认 Ollama 已**运行**（`ollama serve`）\n- 先下载一个模型（`ollama pull llama3.2`）"
+msgstr ""
+"- 确认 Ollama 已**运行**（`ollama serve`）\n"
+"- 先下载一个模型（`ollama pull llama3.2`）"
 
 #: src/settings/ai/llm/configure.tsx
 msgid ""
 "- Ensure the Unsloth server is **running.** (Default port is 8888)\n"
 "- Paste the API key from Unsloth. It starts with `sk-unsloth-`.\n"
 "- Only models **loaded** in Unsloth show up in the list."
-msgstr "- 确认 Unsloth 服务器已**运行**。（默认端口 8888）\n- 粘贴 Unsloth 提供的 API 密钥，以 `sk-unsloth-` 开头。\n- 只有在 Unsloth 里已**加载**的模型才会出现在列表中。"
+msgstr ""
+"- 确认 Unsloth 服务器已**运行**。（默认端口 8888）\n"
+"- 粘贴 Unsloth 提供的 API 密钥，以 `sk-unsloth-` 开头。\n"
+"- 只有在 Unsloth 里已**加载**的模型才会出现在列表中。"
 
 #: src/settings/ai/llm/configure.tsx
 msgid ""
 "- Uses Apple's on-device **System Language Model**.\n"
 "- Requires macOS 26 or later, a Mac that supports Apple Intelligence, and Apple Intelligence turned on.\n"
 "- This experiment is text-only and works best with shorter transcripts."
-msgstr "- 使用苹果的本机**系统语言模型**。\n- 需要 macOS 26 或更新版本、支持 Apple 智能的 Mac，并已打开 Apple 智能。\n- 这是实验功能，只处理文字，逐字稿较短时效果最好。"
+msgstr ""
+"- 使用苹果的本机**系统语言模型**。\n"
+"- 需要 macOS 26 或更新版本、支持 Apple 智能的 Mac，并已打开 Apple 智能。\n"
+"- 这是实验功能，只处理文字，逐字稿较短时效果最好。"
 
 #: src/services/enhancer/summary-notification.ts
 msgid "\"{title}\" is ready to read."
@@ -616,6 +626,7 @@ msgid "Admin"
 msgstr "管理员"
 
 #: src/settings/ai/shared/index.tsx
+#: src/settings/ai/stt/download-source-section.tsx
 #: src/sidebar/settings-nav-groups.ts
 msgid "Advanced"
 msgstr "高级"
@@ -1321,6 +1332,7 @@ msgstr "可查看"
 #: src/resource-sharing/library.tsx
 #: src/session-sharing/comments.tsx
 #: src/settings/ai/llm/subscriptions/connect.tsx
+#: src/settings/ai/stt/select.tsx
 #: src/settings/crm/index.tsx
 #: src/settings/dictionary/index.tsx
 #: src/settings/general/e2ee-setup.tsx
@@ -1654,6 +1666,10 @@ msgstr "选择用于采集你声音的麦克风。"
 #: src/session/move-contents.ts
 msgid "Choose two different meetings."
 msgstr "请选择两场不同的会议。"
+
+#: src/settings/ai/stt/download-source-section.tsx
+msgid "Choose where on-device speech models are downloaded from."
+msgstr "选择本机语音模型的下载来源。"
 
 #: src/settings/general/week-start.tsx
 msgid "Choose which day begins your calendar week."
@@ -2111,6 +2127,10 @@ msgstr "上下文"
 msgid "Continue"
 msgstr "继续"
 
+#: src/settings/ai/stt/select.tsx
+msgid "Continue download"
+msgstr "继续下载"
+
 #: src/settings/team/index.tsx
 msgid "Continue to Pro checkout"
 msgstr "继续前往 Pro 结账"
@@ -2475,6 +2495,10 @@ msgstr "无法检查可用性。你仍可尝试保存。"
 msgid "Couldn't copy the invite link. Try again."
 msgstr "无法复制邀请链接，请重试。"
 
+#: src/contexts/notifications.tsx
+msgid "Couldn’t download {modelName}"
+msgstr "无法下载 {modelName}"
+
 #: src/settings/stats/badge-collection.tsx
 msgid "Couldn't load your badges. Reopen this page to try again."
 msgstr "无法加载你的徽章。请重新打开此页面重试。"
@@ -2626,6 +2650,10 @@ msgstr "当前域名"
 #: src/settings/general/billing.tsx
 msgid "Current plan"
 msgstr "当前套餐"
+
+#: src/settings/ai/stt/download-source-section.tsx
+msgid "Custom URL"
+msgstr "自定义地址"
 
 #: src/templates/template-sidebar.tsx
 msgid "Customized"
@@ -2911,13 +2939,29 @@ msgstr "下载 LM Studio"
 msgid "Download Ollama"
 msgstr "下载 Ollama"
 
+#: src/settings/ai/stt/select.tsx
+msgid "Download paused"
+msgstr "下载已中断"
+
 #: src/settings/general/e2ee-setup.tsx
 msgid "Download recovery key (.txt)"
 msgstr "下载恢复密钥 (.txt)"
 
+#: src/settings/ai/stt/download-error.ts
+msgid "Download timed out. The network is slow or the source is unavailable. Try again, or switch the download source under \"Advanced\"."
+msgstr "下载超时，网络较慢或来源不可用。可以重试，或在“高级”里换一个下载来源。"
+
 #: src/settings/ai/llm/shared.tsx
 msgid "Download Unsloth"
 msgstr "下载 Unsloth"
+
+#: src/settings/ai/stt/download-progress.ts
+msgid "Downloaded {downloaded} / {total}"
+msgstr "已下载 {downloaded} / {total}"
+
+#: src/settings/ai/stt/download-error.ts
+msgid "Downloaded file verification failed and was discarded. Please try again."
+msgstr "下载的文件校验没通过，已丢弃。请重试。"
 
 #. placeholder {0}: activeDownloads.length
 #: src/sidebar/toast/registry.tsx
@@ -3131,6 +3175,10 @@ msgstr "请输入有效的日期和时间"
 msgid "Enter a valid folder name."
 msgstr "请输入有效的文件夹名称。"
 
+#: src/settings/ai/stt/download-source-section.tsx
+msgid "Enter a valid http:// or https:// URL."
+msgstr "请输入有效的 http:// 或 https:// 地址。"
+
 #: src/settings/ai/stt/configure.tsx
 msgid "Enter an OpenAI-compatible transcription gateway URL and its token. The gateway must expose `/audio/transcriptions` and translate file audio into Nova Sonic's AWS bidirectional stream. Native Bedrock endpoints and Bedrock API keys do not work here."
 msgstr "填入兼容 OpenAI 的转写网关地址和它的令牌。网关需要提供 `/audio/transcriptions` 接口，并把音频文件转成 Nova Sonic 的 AWS 双向流。这里不能直接使用 Bedrock 原生地址和 Bedrock API 密钥。"
@@ -3332,6 +3380,10 @@ msgstr "保存纪要修改建议失败。"
 #: src/edit/tab-content.tsx
 msgid "Failed to update this proposal."
 msgstr "更新此建议失败。"
+
+#: src/settings/ai/stt/download-error.ts
+msgid "Failed to write to disk. Check available storage space and try again."
+msgstr "写入磁盘失败，请检查剩余空间后重试。"
 
 #: src/settings/stats/badge-collection.tsx
 msgid "Familiar Face"
@@ -3743,6 +3795,10 @@ msgstr "模型回答前的思考程度。默认由服务商决定。"
 #: src/settings/ai/llm/subscriptions/connect.tsx
 msgid "How to get a Kimi Code key"
 msgstr "如何获取 Kimi Code 密钥"
+
+#: src/settings/ai/stt/download-source-section.tsx
+msgid "Hugging Face Official"
+msgstr "Hugging Face 官方"
 
 #: src/contacts/humans.tsx
 msgid "Human"
@@ -4629,6 +4685,10 @@ msgstr "当前使用的模型"
 msgid "Model download couldn’t start"
 msgstr "模型下载无法开始"
 
+#: src/settings/ai/stt/download-source-section.tsx
+msgid "Model download source"
+msgstr "模型下载来源"
+
 #: src/contexts/notifications.tsx
 msgid "Model downloaded"
 msgstr "模型已下载"
@@ -4640,6 +4700,10 @@ msgstr "模型正在思考..."
 #: src/settings/ai/stt/shared.tsx
 msgid "Models & Pricing"
 msgstr "模型与定价"
+
+#: src/settings/ai/stt/download-source-section.tsx
+msgid "ModelScope (Recommended in China, default)"
+msgstr "魔搭（国内推荐，默认）"
 
 #: src/settings/general/week-start.tsx
 msgid "Monday"
@@ -4684,6 +4748,10 @@ msgstr "移动这条笔记"
 msgid "Move up"
 msgstr "上移"
 
+#: src/settings/ai/stt/download-source-section.tsx
+msgid "Must be compatible with the Hugging Face path layout, i.e. /<repo>/resolve/main/<file>"
+msgstr "需要兼容 Hugging Face 路径格式，即 /<仓库>/resolve/main/<文件>"
+
 #: src/sidebar/automations.tsx
 msgid "My automations"
 msgstr "我的自动化"
@@ -4706,6 +4774,10 @@ msgstr "需要更多时间？推荐一位朋友。"
 #: src/settings/automations/workflow-builder.tsx
 msgid "Needs setup"
 msgstr "需要设置"
+
+#: src/settings/ai/stt/download-error.ts
+msgid "Network connection failed. Check your network and try again. You can switch the download source under \"Advanced\"."
+msgstr "网络连接失败，请检查网络后重试。可以在“高级”里换一个下载来源。"
 
 #: src/sidebar/automations.tsx
 msgid "New automation"
@@ -5567,6 +5639,10 @@ msgstr "多台设备录制同一场会议时，优先使用本设备。本设备
 msgid "Prepare for events with a 5-minute reminder."
 msgstr "提前 5 分钟提醒，帮你为日程做准备。"
 
+#: src/settings/ai/stt/select.tsx
+msgid "Preparing download…"
+msgstr "正在准备下载…"
+
 #: src/chat/components/message/tool/search-meetings.tsx
 msgid "Preparing search..."
 msgstr "正在准备搜索…"
@@ -6157,6 +6233,7 @@ msgstr "保留期限（天）"
 #: src/chat/components/message/error.tsx
 #: src/contacts/profile-photo.tsx
 #: src/session/components/note-input/enhanced/enhance-error.tsx
+#: src/settings/ai/stt/select.tsx
 #: src/settings/general/account-profile.tsx
 #: src/settings/general/storage/legacy-cleanup.tsx
 #: src/settings/sync/index.tsx
@@ -8120,6 +8197,10 @@ msgstr "上传逐字稿"
 #: src/settings/developers/cloud-api.tsx
 msgid "Uploads meeting content for remote access while Aplo is closed."
 msgstr "上传会议内容，以便在 Aplo 关闭时远程访问。"
+
+#: src/settings/ai/stt/download-source-section.tsx
+msgid "URL must start with http:// or https://"
+msgstr "地址必须以 http:// 或 https:// 开头"
 
 #: src/settings/team/index.tsx
 msgid "Usage"

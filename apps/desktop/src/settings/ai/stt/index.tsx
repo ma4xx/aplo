@@ -2,6 +2,7 @@ import { Trans } from "@lingui/react/macro";
 
 import { ConfigureProviders } from "./configure";
 import { SttSettingsProvider } from "./context";
+import { SttAdvancedSettings } from "./download-source-section";
 import { SelectProviderAndModel } from "./select";
 
 import { SettingsPageTitle } from "~/settings/page-title";
@@ -13,6 +14,7 @@ export function STT() {
         <SettingsPageTitle title={<Trans>Transcription</Trans>} />
         <SelectProviderAndModel />
         <ConfigureProviders />
+        <SttAdvancedSettings />
       </div>
     </SttSettingsProvider>
   );

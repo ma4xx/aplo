@@ -51,6 +51,8 @@ vi.mock("~/db", () => ({
   useLiveQuery: vi.fn(() => ({ data: undefined })),
 }));
 
+import { commands as localSttCommands } from "@anlg/plugin-local-stt";
+
 import {
   getStoredSettingValues,
   initializeApplicationSettings,
@@ -615,5 +617,43 @@ Start with decisions.`);
       "personalization_dictionary_terms",
       JSON.stringify(next),
     ]);
+  });
+
+  it("persists and syncs local STT download source on startup and change", async () => {
+    const syncSpy = vi
+      .spyOn(localSttCommands, "setDownloadSource")
+      .mockResolvedValue({ status: "ok", data: null });
+
+    try {
+      await initializeApplicationSettings();
+      expect(syncSpy).toHaveBeenCalledWith("modelscope");
+
+      syncSpy.mockClear();
+      mocks.execute.mockResolvedValue([
+        {
+          id: "local_stt_download_source",
+          value_json: JSON.stringify("https://mirror.example.com"),
+        },
+      ]);
+      await initializeApplicationSettings();
+      expect(syncSpy).toHaveBeenCalledWith("https://mirror.example.com");
+
+      syncSpy.mockClear();
+      await setSettingValues({
+        local_stt_download_source: "huggingface",
+      });
+      const lastCall =
+        mocks.executeTransaction.mock.calls[
+          mocks.executeTransaction.mock.calls.length - 1
+        ];
+      const statement = lastCall?.[0]?.[0];
+      expect(statement?.params.slice(0, 2)).toEqual([
+        "local_stt_download_source",
+        JSON.stringify("huggingface"),
+      ]);
+      expect(syncSpy).toHaveBeenCalledWith("huggingface");
+    } finally {
+      syncSpy.mockRestore();
+    }
   });
 });

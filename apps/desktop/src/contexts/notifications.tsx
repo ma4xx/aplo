@@ -3,8 +3,10 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   createContext,
   type ReactNode,
+  useCallback,
   useContext,
   useMemo,
+  useRef,
   useState,
 } from "react";
 
@@ -17,6 +19,11 @@ import {
 import { toast } from "@anlg/ui/components/ui/toast";
 import { useMountEffect } from "@anlg/ui/hooks/use-mount-effect";
 
+import {
+  formatModelDownloadError,
+  isVerificationDownloadError,
+} from "~/settings/ai/stt/download-error";
+import { mergeResumedProgress } from "~/settings/ai/stt/download-progress";
 import { setDownloadedSttSelection } from "~/settings/queries";
 import { useConfigValues } from "~/shared/config";
 import type { DownloadProgress } from "~/sidebar/toast/types";
@@ -31,6 +38,7 @@ interface NotificationState {
   hasActiveDownload: boolean;
   downloadingModel: string | null;
   activeDownloads: DownloadProgress[];
+  markDownloadCancelled: (model: LocalModel) => void;
   notificationCount: number;
   shouldShowBadge: boolean;
   localSttStatus: ServerStatus | null;
@@ -43,6 +51,8 @@ const MODEL_DISPLAY_NAMES: Partial<Record<LocalModel, string>> = {
   "apple-speech": "Apple Speech",
   "soniqo-parakeet-streaming": "Soniqo Parakeet Streaming",
   "soniqo-parakeet-batch": "Soniqo Parakeet Batch",
+  "soniqo-omnilingual": "Omnilingual ASR",
+  "soniqo-qwen3-small": "Qwen3 ASR 0.6B",
   "am-parakeet-v2": "Parakeet v2",
   "am-parakeet-v3": "Parakeet v3",
   "am-whisper-large-v3": "Whisper Large v3",
@@ -54,6 +64,9 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const queuedDownloads = usePendingSttSelection(
     (state) => state.queuedDownloads,
+  );
+  const resumableProgress = usePendingSttSelection(
+    (state) => state.resumableProgress,
   );
   const {
     current_stt_provider,
@@ -96,11 +109,35 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
   const [activeDownloads, setActiveDownloads] = useState<
     Map<LocalModel, number>
   >(new Map());
+  const activeDownloadsRef = useRef<Map<LocalModel, number>>(activeDownloads);
+  activeDownloadsRef.current = activeDownloads;
+
+  const markDownloadCancelled = useCallback((model: LocalModel) => {
+    setActiveDownloads((prev) => {
+      if (!prev.has(model)) {
+        return prev;
+      }
+      const next = new Map(prev);
+      next.delete(model);
+      activeDownloadsRef.current = next;
+      return next;
+    });
+  }, []);
 
   useMountEffect(() => {
     const unlisten = localSttEvents.downloadProgressPayload.listen((event) => {
       const { model: eventModel, status } = event.payload;
       const isFailed = typeof status === "object" && "failed" in status;
+      const isDownloading =
+        typeof status === "object" && "downloading" in status;
+      const storeState = usePendingSttSelection.getState();
+
+      // Ignore late progress ticks that were already in flight when the user
+      // cancelled a download; starting a new download clears this marker.
+      if (isDownloading && storeState.cancelledDownloads.includes(eventModel)) {
+        return;
+      }
+
       const modelName = MODEL_DISPLAY_NAMES[eventModel] ?? eventModel;
       usePendingSttSelection.setState((state) => ({
         queuedDownloads: state.queuedDownloads.filter(
@@ -112,6 +149,19 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
           localSttQueries.isDownloaded(eventModel).queryKey,
           { status: "ok", data: true },
         );
+        usePendingSttSelection.setState((state) => {
+          const nextResumable = { ...state.resumableProgress };
+          delete nextResumable[eventModel];
+          const nextErrors = { ...state.downloadErrors };
+          delete nextErrors[eventModel];
+          return {
+            resumableProgress: nextResumable,
+            downloadErrors: nextErrors,
+            cancelledDownloads: state.cancelledDownloads.filter(
+              (model) => model !== eventModel,
+            ),
+          };
+        });
         toast.success(t`Model downloaded`, { description: modelName });
       }
       const pendingSelection = usePendingSttSelection.getState().selection;
@@ -140,8 +190,47 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
       }
 
       if (isFailed) {
-        toast.error(`Couldn’t download ${modelName}`, {
-          description: status.failed,
+        const friendlyError = formatModelDownloadError(status.failed);
+        usePendingSttSelection.setState((state) => {
+          const nextResumable = { ...state.resumableProgress };
+          if (isVerificationDownloadError(status.failed)) {
+            delete nextResumable[eventModel];
+          }
+          return {
+            resumableProgress: nextResumable,
+            downloadErrors: {
+              ...state.downloadErrors,
+              [eventModel]: friendlyError,
+            },
+          };
+        });
+        toast.error(t`Couldn’t download ${modelName}`, {
+          description: friendlyError,
+        });
+      }
+
+      let nextDownloadingProgress: number | null = null;
+      if (isDownloading) {
+        const previousProgress =
+          activeDownloadsRef.current.get(eventModel) ??
+          usePendingSttSelection.getState().resumableProgress[eventModel];
+        nextDownloadingProgress = mergeResumedProgress(
+          status.downloading,
+          previousProgress,
+        );
+        usePendingSttSelection.setState((state) => {
+          const nextErrors = { ...state.downloadErrors };
+          delete nextErrors[eventModel];
+          return {
+            resumableProgress:
+              nextDownloadingProgress! > 0
+                ? {
+                    ...state.resumableProgress,
+                    [eventModel]: nextDownloadingProgress!,
+                  }
+                : state.resumableProgress,
+            downloadErrors: nextErrors,
+          };
         });
       }
 
@@ -149,9 +238,10 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
         const next = new Map(prev);
         if (isFailed || status === "completed") {
           next.delete(eventModel);
-        } else if (typeof status === "object" && "downloading" in status) {
-          next.set(eventModel, Math.max(0, Math.min(100, status.downloading)));
+        } else if (nextDownloadingProgress !== null) {
+          next.set(eventModel, nextDownloadingProgress);
         }
+        activeDownloadsRef.current = next;
         return next;
       });
     });
@@ -186,10 +276,11 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     }));
     for (const model of queuedDownloads) {
       if (!activeDownloads.has(model)) {
+        const resumed = resumableProgress[model];
         downloadsArray.push({
           model,
           displayName: MODEL_DISPLAY_NAMES[model] ?? model,
-          progress: 0,
+          progress: resumed ?? 0,
           isStarting: true,
         });
       }
@@ -209,6 +300,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
       hasActiveDownload,
       downloadingModel,
       activeDownloads: downloadsArray,
+      markDownloadCancelled,
       notificationCount,
       shouldShowBadge: notificationCount > 0,
       localSttStatus,
@@ -219,6 +311,8 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     hasActiveEnhancement,
     activeDownloads,
     queuedDownloads,
+    resumableProgress,
+    markDownloadCancelled,
     isAiTab,
     localSttStatus,
     isLocalSttModel,
@@ -237,6 +331,7 @@ const DEFAULT_NOTIFICATION_STATE: NotificationState = {
   hasActiveDownload: false,
   downloadingModel: null,
   activeDownloads: [],
+  markDownloadCancelled: () => {},
   notificationCount: 0,
   shouldShowBadge: false,
   localSttStatus: null,

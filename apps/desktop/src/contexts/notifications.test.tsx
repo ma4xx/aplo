@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DownloadProgressPayload } from "@anlg/plugin-local-stt";
 
@@ -70,7 +70,13 @@ function DownloadStatus() {
 describe("NotificationProvider", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    usePendingSttSelection.setState({ selection: null, queuedDownloads: [] });
+    usePendingSttSelection.setState({
+      selection: null,
+      queuedDownloads: [],
+      resumableProgress: {},
+      downloadErrors: {},
+      cancelledDownloads: [],
+    });
     mocks.setDownloadedSttSelection.mockResolvedValue(undefined);
     mocks.downloadHandler = null;
     mocks.listen.mockImplementation(async (handler) => {
@@ -78,6 +84,8 @@ describe("NotificationProvider", () => {
       return vi.fn();
     });
   });
+
+  afterEach(cleanup);
 
   it("surfaces an asynchronous model download failure", async () => {
     const queryClient = new QueryClient({
@@ -174,5 +182,80 @@ describe("NotificationProvider", () => {
     expect(usePendingSttSelection.getState().selection?.model).toBe(
       "apple-speech",
     );
+  });
+
+  it("maps Qwen3 prefixed failures, keeps resumable progress on network errors, and clears it on verification failure", async () => {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <NotificationProvider>
+          <DownloadStatus />
+        </NotificationProvider>
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(mocks.downloadHandler).not.toBeNull();
+    });
+
+    act(() => {
+      mocks.downloadHandler?.({
+        payload: {
+          model: "soniqo-qwen3-small",
+          status: { downloading: 45 },
+        },
+      });
+    });
+
+    expect(screen.getByTestId("download-status").textContent).toBe("45%");
+    expect(
+      usePendingSttSelection.getState().resumableProgress["soniqo-qwen3-small"],
+    ).toBe(45);
+
+    act(() => {
+      mocks.downloadHandler?.({
+        payload: {
+          model: "soniqo-qwen3-small",
+          status: { failed: "Network error: connection dropped" },
+        },
+      });
+    });
+
+    expect(mocks.toastError).toHaveBeenCalledWith(
+      "Couldn’t download Qwen3 ASR 0.6B",
+      {
+        description:
+          'Network connection failed. Check your network and try again. You can switch the download source under "Advanced".',
+      },
+    );
+    expect(
+      usePendingSttSelection.getState().resumableProgress["soniqo-qwen3-small"],
+    ).toBe(45);
+
+    // Resuming emits a transient 0 before partial files are scanned; keep 45%.
+    act(() => {
+      mocks.downloadHandler?.({
+        payload: {
+          model: "soniqo-qwen3-small",
+          status: { downloading: 0 },
+        },
+      });
+    });
+    expect(screen.getByTestId("download-status").textContent).toBe("45%");
+
+    // Verification failures discard partial files on disk, so resumable progress resets.
+    act(() => {
+      mocks.downloadHandler?.({
+        payload: {
+          model: "soniqo-qwen3-small",
+          status: { failed: "Verification failed: SHA-256 mismatch" },
+        },
+      });
+    });
+    expect(
+      usePendingSttSelection.getState().resumableProgress["soniqo-qwen3-small"],
+    ).toBeUndefined();
   });
 });

@@ -20,7 +20,9 @@ import {
   FolderOpen,
   Trash,
   Warning,
+  X,
 } from "@anlg/ui/components/icons";
+import { Button } from "@anlg/ui/components/ui/button";
 import { Input } from "@anlg/ui/components/ui/input";
 import {
   Select,
@@ -41,6 +43,10 @@ import { chipSquircle } from "@anlg/ui/lib/squircle";
 import { cn } from "@anlg/utils";
 
 import { useSttSettings } from "./context";
+import {
+  clampDownloadProgress,
+  formatDownloadedOfTotal,
+} from "./download-progress";
 import { HealthStatusIndicator, useConnectionHealth } from "./health";
 import { LocalFileModel } from "./local-file-model";
 import { LocalModelBackendBadge, LocalModelLabel } from "./model-icon";
@@ -83,6 +89,7 @@ import { useAiProvidersState } from "~/settings/providers";
 import { useSetSettingValues } from "~/settings/queries";
 import { useConfigValues } from "~/shared/config";
 import { SettingsAlertToast } from "~/shared/ui/settings-alert";
+import type { DownloadProgress } from "~/sidebar/toast/types";
 import { usePendingSttSelection } from "~/store/zustand/pending-stt-selection";
 import {
   canAppleSpeechTranscribe,
@@ -111,8 +118,15 @@ export function SelectProviderAndModel() {
   const billing = useBillingAccess();
   const { providers: configuredProviders, isReady: providerSettingsReady } =
     useConfiguredMapping();
-  const { startDownload, startTrial } = useSttSettings();
+  const { startDownload, cancelDownload, queuedDownloads, startTrial } =
+    useSttSettings();
   const pendingSelection = usePendingSttSelection((state) => state.selection);
+  const resumableProgress = usePendingSttSelection(
+    (state) => state.resumableProgress,
+  );
+  const downloadErrors = usePendingSttSelection(
+    (state) => state.downloadErrors,
+  );
   const { activeDownloads } = useNotifications();
   const pendingDownload = activeDownloads.find(
     (download) => download.model === pendingSelection?.model,
@@ -373,7 +387,9 @@ export function SelectProviderAndModel() {
                 {pendingSelection && (
                   <span className="text-muted-foreground flex shrink-0 items-center gap-1 text-[11px]">
                     <CircleNotch className="size-3 animate-spin" />
-                    {pendingDownload && !pendingDownload.isStarting ? (
+                    {pendingDownload &&
+                    (pendingDownload.progress > 0 ||
+                      !pendingDownload.isStarting) ? (
                       formatDownloadProgress(pendingDownload.progress)
                     ) : (
                       <Trans>Starting</Trans>
@@ -410,6 +426,7 @@ export function SelectProviderAndModel() {
                             visibleProvider,
                           );
                         }}
+                        onCancel={() => cancelDownload(model.id as LocalModel)}
                         onStartTrial={startTrial}
                       />
                     </span>
@@ -420,6 +437,19 @@ export function SelectProviderAndModel() {
           </div>
         )}
       </div>
+
+      <LocalModelDownloadStatus
+        configuredProviders={configuredProviders}
+        activeDownloads={activeDownloads}
+        queuedDownloads={queuedDownloads}
+        resumableProgress={resumableProgress}
+        downloadErrors={downloadErrors}
+        onStartDownload={(model, provider) => {
+          setPendingProvider(null);
+          startDownload(model, provider);
+        }}
+        onCancelDownload={cancelDownload}
+      />
     </div>
   );
 }
@@ -879,18 +909,25 @@ function buildOnDeviceModelEntries(
 function ModelSelectItem({
   model,
   onDownload,
+  onCancel,
   onStartTrial,
 }: {
   model: ModelEntry;
   onDownload: () => void;
+  onCancel: () => void;
   onStartTrial: () => void;
 }) {
+  const { t } = useLingui();
   const isCloud = model.id === "cloud";
   const { activeDownloads } = useNotifications();
   const { queuedDownloads } = useSttSettings();
+  const resumedProgress = usePendingSttSelection((state) =>
+    isLocalModelId(model.id) ? state.resumableProgress[model.id] : undefined,
+  );
   const downloadInfo = activeDownloads.find((d) => d.model === model.id);
   const isDownloading =
     !!downloadInfo || queuedDownloads.includes(model.id as LocalModel);
+  const activeProgress = downloadInfo?.progress ?? resumedProgress ?? 0;
 
   const label = displayModelLabel(model.id, model.displayName);
   const sizeLabel = formatModelSize(model.sizeBytes);
@@ -973,20 +1010,40 @@ function ModelSelectItem({
     >
       <div className="text-muted-foreground min-w-0 flex-1">{content}</div>
       {isDownloading ? (
-        <span
-          className={cn([
-            "rounded-full px-2 py-0.5 text-[11px] font-medium",
-            "flex items-center gap-1",
-            "from-muted to-accent text-muted-foreground bg-linear-to-t",
-          ])}
-        >
-          <CircleNotch className="size-3 animate-spin" />
-          {downloadInfo ? (
-            formatDownloadProgress(downloadInfo.progress)
-          ) : (
-            <Trans>Starting</Trans>
+        <div className="flex shrink-0 items-center gap-1">
+          <span
+            className={cn([
+              "rounded-full px-2 py-0.5 text-[11px] font-medium",
+              "flex items-center gap-1",
+              "from-muted to-accent text-muted-foreground bg-linear-to-t",
+            ])}
+          >
+            <CircleNotch className="size-3 animate-spin" />
+            {activeProgress > 0 ? (
+              formatDownloadProgress(activeProgress)
+            ) : (
+              <Trans>Starting</Trans>
+            )}
+          </span>
+          {!isCloud && (
+            <button
+              type="button"
+              aria-label={t`Cancel`}
+              className="text-muted-foreground hover:text-foreground flex size-5 items-center justify-center rounded-full"
+              onPointerDown={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+              }}
+              onClick={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                onCancel();
+              }}
+            >
+              <X className="size-3" />
+            </button>
           )}
-        </span>
+        </div>
       ) : (
         <button
           type="button"
@@ -1002,7 +1059,13 @@ function ModelSelectItem({
           ])}
           onClick={handleAction}
         >
-          {isCloud ? <Trans>Upgrade to use</Trans> : <Trans>Download</Trans>}
+          {isCloud ? (
+            <Trans>Upgrade to use</Trans>
+          ) : (resumedProgress ?? 0) > 0 ? (
+            <Trans>Continue download</Trans>
+          ) : (
+            <Trans>Download</Trans>
+          )}
         </button>
       )}
     </div>
@@ -1108,6 +1171,16 @@ function LocalModelDropdownActions({ model }: { model: LocalModel }) {
     mutationFn: () => localSttCommands.deleteModel(model),
     onSuccess: (result) => {
       if (result.status === "ok") {
+        usePendingSttSelection.setState((state) => {
+          const nextResumable = { ...state.resumableProgress };
+          delete nextResumable[model];
+          const nextErrors = { ...state.downloadErrors };
+          delete nextErrors[model];
+          return {
+            resumableProgress: nextResumable,
+            downloadErrors: nextErrors,
+          };
+        });
         void queryClient.invalidateQueries({
           queryKey: sttModelQueries.isDownloaded(model).queryKey,
         });
@@ -1169,6 +1242,221 @@ function LocalModelDropdownActions({ model }: { model: LocalModel }) {
           <Trash className="size-3.5" />
         )}
       </button>
+    </div>
+  );
+}
+
+function LocalModelDownloadStatus({
+  configuredProviders,
+  activeDownloads,
+  queuedDownloads,
+  resumableProgress,
+  downloadErrors,
+  onStartDownload,
+  onCancelDownload,
+}: {
+  configuredProviders: Record<
+    ProviderId,
+    {
+      configured: boolean;
+      models: ModelEntry[];
+    }
+  >;
+  activeDownloads: DownloadProgress[];
+  queuedDownloads: LocalModel[];
+  resumableProgress: Partial<Record<LocalModel, number>>;
+  downloadErrors: Partial<Record<LocalModel, string>>;
+  onStartDownload: (model: LocalModel, provider: string) => void;
+  onCancelDownload: (model: LocalModel) => void;
+}) {
+  const localModelsById = new Map<
+    LocalModel,
+    { provider: ProviderId; entry: ModelEntry }
+  >();
+  for (const providerId of ["soniqo", "apple_speech"] as const) {
+    for (const entry of configuredProviders[providerId]?.models ?? []) {
+      if (isLocalModelId(entry.id)) {
+        localModelsById.set(entry.id, { provider: providerId, entry });
+      }
+    }
+  }
+
+  const candidateIds = new Set<LocalModel>();
+  for (const download of activeDownloads) {
+    if (isLocalModelId(download.model)) {
+      candidateIds.add(download.model);
+    }
+  }
+  for (const model of queuedDownloads) {
+    candidateIds.add(model);
+  }
+  for (const [model, progress] of Object.entries(resumableProgress)) {
+    if (isLocalModelId(model) && (progress ?? 0) > 0) {
+      candidateIds.add(model);
+    }
+  }
+  for (const [model, error] of Object.entries(downloadErrors)) {
+    if (isLocalModelId(model) && error) {
+      candidateIds.add(model);
+    }
+  }
+
+  const rows = Array.from(candidateIds)
+    .map((modelId) => {
+      const metadata = localModelsById.get(modelId);
+      const entry = metadata?.entry;
+      if (entry?.isDownloaded) {
+        return null;
+      }
+
+      const active = activeDownloads.find((item) => item.model === modelId);
+      const isDownloading = !!active || queuedDownloads.includes(modelId);
+      const errorMessage = downloadErrors[modelId];
+      const progress = clampDownloadProgress(
+        active?.progress ?? resumableProgress[modelId] ?? 0,
+      );
+
+      if (!isDownloading && !errorMessage && progress <= 0) {
+        return null;
+      }
+
+      const provider =
+        metadata?.provider ??
+        (modelId === "apple-speech" ? "apple_speech" : "soniqo");
+      const label = displayModelLabel(modelId, entry?.displayName);
+      const downloadedOfTotal = formatDownloadedOfTotal(
+        progress,
+        entry?.sizeBytes,
+      );
+
+      return {
+        modelId,
+        provider,
+        label,
+        isDownloading,
+        isStarting: active?.isStarting ?? !active,
+        progress,
+        downloadedOfTotal,
+        errorMessage,
+      };
+    })
+    .filter((row): row is NonNullable<typeof row> => row !== null);
+
+  if (rows.length === 0) {
+    return null;
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      {rows.map((row) => (
+        <div
+          key={row.modelId}
+          data-model-download-status={row.modelId}
+          className="border-border bg-card/60 flex flex-col gap-2 rounded-xl border px-3.5 py-3"
+        >
+          <div className="flex items-center justify-between gap-3">
+            <LocalModelLabel
+              model={row.modelId}
+              label={row.label}
+              title={row.label}
+              className="min-w-0 flex-1 text-sm font-medium"
+            />
+            <div className="flex shrink-0 items-center gap-2">
+              {row.isDownloading && row.progress > 0 ? (
+                <span className="text-muted-foreground font-mono text-xs">
+                  {formatDownloadProgress(row.progress)}
+                </span>
+              ) : null}
+              {row.isDownloading ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-7 px-2.5 text-xs"
+                  onClick={() => onCancelDownload(row.modelId)}
+                >
+                  <Trans>Cancel</Trans>
+                </Button>
+              ) : row.errorMessage ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-7 px-2.5 text-xs"
+                  onClick={() => onStartDownload(row.modelId, row.provider)}
+                >
+                  <Trans>Retry</Trans>
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-7 px-2.5 text-xs"
+                  onClick={() => onStartDownload(row.modelId, row.provider)}
+                >
+                  <Trans>Continue download</Trans>
+                </Button>
+              )}
+            </div>
+          </div>
+
+          {row.isDownloading || row.progress > 0 ? (
+            <div
+              role="progressbar"
+              aria-label={row.label}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.round(row.progress)}
+              className="bg-muted h-1.5 w-full overflow-hidden rounded-full"
+            >
+              <div
+                className="bg-primary h-full rounded-full transition-[width] duration-200"
+                style={{ width: `${Math.round(row.progress)}%` }}
+              />
+            </div>
+          ) : null}
+
+          <div className="flex flex-col gap-1">
+            {row.isDownloading ? (
+              <p className="text-muted-foreground text-xs">
+                {row.downloadedOfTotal ? (
+                  row.isStarting && row.progress === 0 ? (
+                    <>
+                      <Trans>Preparing download…</Trans> ·{" "}
+                      {row.downloadedOfTotal}
+                    </>
+                  ) : (
+                    row.downloadedOfTotal
+                  )
+                ) : row.progress > 0 ? (
+                  formatDownloadProgress(row.progress)
+                ) : (
+                  <Trans>Preparing download…</Trans>
+                )}
+              </p>
+            ) : !row.errorMessage && row.progress > 0 ? (
+              <p className="text-muted-foreground text-xs">
+                <Trans>Download paused</Trans>
+                {row.downloadedOfTotal ? ` · ${row.downloadedOfTotal}` : ""}
+              </p>
+            ) : null}
+
+            {row.errorMessage ? (
+              <>
+                <p role="alert" className="text-destructive text-xs">
+                  {row.errorMessage}
+                </p>
+                {row.progress > 0 && row.downloadedOfTotal ? (
+                  <p className="text-muted-foreground text-[11px]">
+                    {row.downloadedOfTotal}
+                  </p>
+                ) : null}
+              </>
+            ) : null}
+          </div>
+        </div>
+      ))}
     </div>
   );
 }

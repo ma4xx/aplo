@@ -19,6 +19,7 @@ import {
   setSessionReplayAnalyticsEnabled,
 } from "~/error-reporting";
 import { normalizeAudioRetention } from "~/services/audio-retention-policy";
+import { syncDownloadSourceToBackend } from "~/settings/ai/stt/download-source";
 import {
   LEGACY_MAIN_VALUES_ID,
   LEGACY_SETTINGS_ID,
@@ -166,6 +167,11 @@ export async function initializeApplicationSettings(): Promise<void> {
   const current =
     Object.keys(updates).length > 0 ? await getStoredSettingValues() : stored;
   applySettingSideEffects(current.values);
+  if (current.values.local_stt_download_source === undefined) {
+    void syncDownloadSourceToBackend(
+      SETTING_DEFINITIONS.local_stt_download_source.default,
+    ).catch(console.error);
+  }
 }
 
 async function migrateLegacyAutoSummaryPrompt(
@@ -512,6 +518,11 @@ function applySettingSideEffects(values: SettingValues): void {
     void updaterCommands
       .setAutomaticUpdatesEnabled(values.automatic_updates)
       .catch(console.error);
+  }
+  if (values.local_stt_download_source !== undefined) {
+    void syncDownloadSourceToBackend(values.local_stt_download_source).catch(
+      console.error,
+    );
   }
   if (
     values.current_stt_provider !== undefined ||
