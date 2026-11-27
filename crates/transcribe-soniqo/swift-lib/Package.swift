@@ -1,10 +1,10 @@
-// swift-tools-version:5.9
+// swift-tools-version:5.10
 
 import PackageDescription
 
 let package = Package(
   name: "soniqo-swift",
-  platforms: [.macOS("14.2")],
+  platforms: [.macOS("15.0")],
   products: [
     .library(
       name: "soniqo-swift",
@@ -15,7 +15,7 @@ let package = Package(
     .package(
       url: "https://github.com/Brendonovich/swift-rs",
       revision: "01980f981bc642a6da382cc0788f18fdd4cde6df"),
-    .package(url: "https://github.com/soniqo/speech-swift", exact: "0.0.27"),
+    .package(url: "https://github.com/soniqo/speech-swift", exact: "0.0.29"),
   ],
   targets: [
     .target(
@@ -25,6 +25,7 @@ let package = Package(
         .product(name: "OmnilingualASR", package: "speech-swift"),
         .product(name: "ParakeetASR", package: "speech-swift"),
         .product(name: "ParakeetStreamingASR", package: "speech-swift"),
+        .product(name: "Qwen3ASR", package: "speech-swift"),
         .product(name: "SpeechVAD", package: "speech-swift"),
         .product(name: "SwiftRs", package: "swift-rs"),
       ],

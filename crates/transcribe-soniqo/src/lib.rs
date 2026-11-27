@@ -30,7 +30,7 @@ fn ensure_supported_platform(model: SoniqoModel) -> Result<()> {
         return Err(Error::UnsupportedPlatform);
     }
 
-    if model.requires_macos_15() {
+    if model.requires_macos_15() && !model::is_macos_15_or_newer() {
         return Err(Error::RequiresMacOs15(model));
     }
 

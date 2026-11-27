@@ -60,6 +60,39 @@ fn live_support_is_gated_by_platform() {
         cfg!(all(target_os = "macos", target_arch = "aarch64")),
     );
     assert!(!SoniqoModel::ParakeetBatch.supports_live_on_current_platform());
+    assert!(!SoniqoModel::Qwen3Small.supports_live_on_current_platform());
+}
+
+#[test]
+fn macos_15_version_check_parses_major_versions() {
+    assert!(!crate::model::version_is_macos_15_or_newer("14.7.1"));
+    assert!(crate::model::version_is_macos_15_or_newer("15.0"));
+    assert!(crate::model::version_is_macos_15_or_newer("15.4.1"));
+    assert!(crate::model::version_is_macos_15_or_newer("26.0"));
+    assert!(crate::model::version_is_macos_15_or_newer("27.0.1"));
+    assert!(!crate::model::version_is_macos_15_or_newer(""));
+    assert!(!crate::model::version_is_macos_15_or_newer("invalid"));
+}
+
+#[test]
+fn qwen3_small_availability_tracks_macos_15_runtime_check() {
+    let expected =
+        cfg!(all(target_os = "macos", target_arch = "aarch64")) && crate::model::is_macos_15_or_newer();
+    assert_eq!(
+        SoniqoModel::Qwen3Small.is_available_on_current_platform(),
+        expected
+    );
+
+    if expected {
+        let cache_dir = model_cache_dir(SoniqoModel::Qwen3Small)
+            .expect("Qwen3Small cache dir should resolve on macOS 15+");
+        assert!(!cache_dir.as_os_str().is_empty());
+
+        let live_error = LiveTranscriptionSession::start(SoniqoModel::Qwen3Small)
+            .err()
+            .expect("Qwen3Small should not support realtime transcription");
+        assert!(matches!(live_error, Error::Bridge(_)));
+    }
 }
 
 #[test]

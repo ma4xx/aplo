@@ -143,15 +143,16 @@ impl SoniqoModel {
         matches!(self, Self::ParakeetStreaming)
     }
 
-    pub const fn is_available_on_current_platform(self) -> bool {
-        cfg!(all(target_os = "macos", target_arch = "aarch64")) && !self.requires_macos_15()
+    pub fn is_available_on_current_platform(self) -> bool {
+        cfg!(all(target_os = "macos", target_arch = "aarch64"))
+            && (!self.requires_macos_15() || is_macos_15_or_newer())
     }
 
     pub(crate) const fn requires_macos_15(self) -> bool {
         matches!(self, Self::Qwen3Small | Self::Qwen3Large)
     }
 
-    pub const fn supports_live_on_current_platform(self) -> bool {
+    pub fn supports_live_on_current_platform(self) -> bool {
         self.supports_live() && self.is_available_on_current_platform()
     }
 
@@ -203,4 +204,67 @@ impl FromStr for SoniqoModel {
             .find(|model| model.matches_identifier(value))
             .ok_or_else(|| Error::UnsupportedModel(value.to_string()))
     }
+}
+
+pub(crate) fn is_macos_15_or_newer() -> bool {
+    #[cfg(target_os = "macos")]
+    {
+        static IS_MACOS_15_OR_NEWER: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+        *IS_MACOS_15_OR_NEWER.get_or_init(|| {
+            current_macos_product_version()
+                .as_deref()
+                .is_some_and(version_is_macos_15_or_newer)
+        })
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    {
+        false
+    }
+}
+
+pub(crate) fn version_is_macos_15_or_newer(version: &str) -> bool {
+    version
+        .trim()
+        .split('.')
+        .next()
+        .and_then(|major| major.parse::<u32>().ok())
+        .is_some_and(|major| major >= 15)
+}
+
+#[cfg(target_os = "macos")]
+fn current_macos_product_version() -> Option<String> {
+    use std::ffi::{CStr, c_char, c_int, c_void};
+
+    unsafe extern "C" {
+        fn sysctlbyname(
+            name: *const c_char,
+            oldp: *mut c_void,
+            oldlenp: *mut usize,
+            newp: *const c_void,
+            newlen: usize,
+        ) -> c_int;
+    }
+
+    let mut buf = [0u8; 64];
+    let mut len = buf.len();
+    let status = unsafe {
+        sysctlbyname(
+            c"kern.osproductversion".as_ptr(),
+            buf.as_mut_ptr().cast::<c_void>(),
+            &mut len,
+            std::ptr::null(),
+            0,
+        )
+    };
+    if status != 0 || len == 0 {
+        return None;
+    }
+
+    let slice = &buf[..len.min(buf.len())];
+    let version = CStr::from_bytes_until_nul(slice)
+        .ok()
+        .and_then(|value| value.to_str().ok())
+        .or_else(|| std::str::from_utf8(slice).ok())?;
+    Some(version.trim_end_matches('\0').trim().to_string())
 }

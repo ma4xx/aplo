@@ -1,11 +1,10 @@
 pub(crate) fn patch_parakeet_streaming_source(source: &str) -> Result<String, &'static str> {
-    const SIGNATURE: &str = "    public static func fromPretrained(\n        modelId: String? = nil,\n        progressHandler: ((Double, String) -> Void)? = nil\n    ) async throws -> ParakeetStreamingASRModel {";
-    const PATCHED_SIGNATURE: &str = "    public static func fromPretrained(\n        modelId: String? = nil,\n        offlineMode: Bool = false,\n        progressHandler: ((Double, String) -> Void)? = nil\n    ) async throws -> ParakeetStreamingASRModel {";
+    const SIGNATURE: &str = "    public static func fromPretrained(\n        modelId: String? = nil,\n        downloadOptions: DownloadOptions = .init(),\n        progressHandler: ((Double, String) -> Void)? = nil\n    ) async throws -> ParakeetStreamingASRModel {";
+    const PATCHED_SIGNATURE: &str = "    public static func fromPretrained(\n        modelId: String? = nil,\n        offlineMode: Bool = false,\n        downloadOptions: DownloadOptions = .init(),\n        progressHandler: ((Double, String) -> Void)? = nil\n    ) async throws -> ParakeetStreamingASRModel {";
     const DOWNLOAD: &str = "            try await HuggingFaceDownloader.downloadWeights(\n                modelId: effectiveModelId,\n                to: cacheDir,\n                additionalFiles: [";
     const MISORDERED_DOWNLOAD: &str = "            try await HuggingFaceDownloader.downloadWeights(\n                modelId: effectiveModelId,\n                to: cacheDir,\n                offlineMode: offlineMode,\n                additionalFiles: [";
-    const DOWNLOAD_CLOSE: &str =
-        "                    \"config.json\",\n                ]\n            ) { fraction in";
-    const PATCHED_DOWNLOAD_CLOSE: &str = "                    \"config.json\",\n                ],\n                offlineMode: offlineMode\n            ) { fraction in";
+    const DOWNLOAD_CLOSE: &str = "                    \"config.json\",\n                ],\n                downloadOptions: downloadOptions\n            ) { fraction in";
+    const PATCHED_DOWNLOAD_CLOSE: &str = "                    \"config.json\",\n                ],\n                offlineMode: offlineMode,\n                downloadOptions: downloadOptions\n            ) { fraction in";
 
     let mut patched = source.to_string();
 
@@ -37,6 +36,7 @@ mod tests {
 
     const SOURCE: &str = r#"    public static func fromPretrained(
         modelId: String? = nil,
+        downloadOptions: DownloadOptions = .init(),
         progressHandler: ((Double, String) -> Void)? = nil
     ) async throws -> ParakeetStreamingASRModel {
         progressHandler?(0.0, "Downloading model...")
@@ -47,7 +47,8 @@ mod tests {
                 additionalFiles: [
                     "encoder.mlmodelc/**",
                     "config.json",
-                ]
+                ],
+                downloadOptions: downloadOptions
             ) { fraction in
                 progressHandler?(fraction * 0.7, "Downloading model...")
             }
@@ -58,6 +59,7 @@ mod tests {
     const MISORDERED: &str = r#"    public static func fromPretrained(
         modelId: String? = nil,
         offlineMode: Bool = false,
+        downloadOptions: DownloadOptions = .init(),
         progressHandler: ((Double, String) -> Void)? = nil
     ) async throws -> ParakeetStreamingASRModel {
         progressHandler?(0.0, "Downloading model...")
@@ -69,7 +71,8 @@ mod tests {
                 additionalFiles: [
                     "encoder.mlmodelc/**",
                     "config.json",
-                ]
+                ],
+                downloadOptions: downloadOptions
             ) { fraction in
                 progressHandler?(fraction * 0.7, "Downloading model...")
             }
@@ -83,10 +86,10 @@ mod tests {
 
         assert!(patched.contains("offlineMode: Bool = false"));
         assert!(patched.contains(
-            "                ],\n                offlineMode: offlineMode\n            ) { fraction in"
+            "                ],\n                offlineMode: offlineMode,\n                downloadOptions: downloadOptions\n            ) { fraction in"
         ));
         assert!(!patched.contains(
-            "        modelId: String? = nil,\n        progressHandler: ((Double, String) -> Void)? = nil"
+            "        modelId: String? = nil,\n        downloadOptions: DownloadOptions = .init(),\n        progressHandler: ((Double, String) -> Void)? = nil"
         ));
         assert!(!patched.contains("offlineMode: offlineMode,\n                additionalFiles:"));
 
@@ -95,7 +98,7 @@ mod tests {
         let patched = patch_parakeet_streaming_source(MISORDERED).unwrap();
 
         assert!(patched.contains(
-            "                ],\n                offlineMode: offlineMode\n            ) { fraction in"
+            "                ],\n                offlineMode: offlineMode,\n                downloadOptions: downloadOptions\n            ) { fraction in"
         ));
         assert!(!patched.contains("offlineMode: offlineMode,\n                additionalFiles:"));
     }

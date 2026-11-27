@@ -1,4 +1,5 @@
 {
+  "originHash" : "e4faf978c9be03005bf416ed7887bbb1382ec8bb2d4353906a697880fdbc9936",
   "pins" : [
     {
       "identity" : "async-http-client",
@@ -68,8 +69,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/soniqo/speech-swift",
       "state" : {
-        "revision" : "a2ef1dd159b1c1b3cfbdb41b228437c3c29a44f1",
-        "version" : "0.0.27"
+        "revision" : "7f382bb4bf24d560e927893a64d8ffb9cf30bc89",
+        "version" : "0.0.29"
       }
     },
     {
@@ -351,6 +352,15 @@
       }
     },
     {
+      "identity" : "xgrammar",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/mlc-ai/xgrammar",
+      "state" : {
+        "revision" : "82505d0d987c36a4209fb3d8571cf6b0f28b5acd",
+        "version" : "0.2.7"
+      }
+    },
+    {
       "identity" : "yyjson",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/ibireme/yyjson.git",
@@ -360,5 +370,5 @@
       }
     }
   ],
-  "version" : 2
+  "version" : 3
 }
