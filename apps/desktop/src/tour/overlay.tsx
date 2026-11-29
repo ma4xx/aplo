@@ -15,6 +15,7 @@ import { createPortal } from "react-dom";
 import { Button } from "@anlg/ui/components/ui/button";
 
 import {
+  computeCenteredTooltipPosition,
   computeSpotlightRect,
   computeTooltipPosition,
   DEFAULT_SPOTLIGHT_PADDING,
@@ -37,6 +38,7 @@ import { type TabInput, useTabs } from "~/store/zustand/tabs";
 
 const DEFAULT_WAIT_TIMEOUT_MS = 4000;
 const STEP_NAV_WAIT_TIMEOUT_MS = 2500;
+const STEP_MISSING_WAIT_TIMEOUT_MS = 250;
 const POLL_INTERVAL_MS = 80;
 const DEFAULT_CARD_SIZE: Size = { width: 320, height: 170 };
 
@@ -57,18 +59,33 @@ function measureElementRect(element: Element): Rect {
   };
 }
 
-function hasAnyDirectTarget(steps: readonly TourStep[], viewport: Viewport): boolean {
-  return steps.some((step) => {
-    if (step.opensOwnView) return false;
-    if (findVisibleTourElement(step.target, document, viewport)) return true;
-    if (
-      step.fallbackTarget &&
-      findVisibleTourElement(step.fallbackTarget, document, viewport)
-    ) {
-      return true;
-    }
+function isStepTargetVisible(step: TourStep, viewport: Viewport): boolean {
+  if (findVisibleTourElement(step.target, document, viewport)) return true;
+  if (
+    step.fallbackTarget &&
+    findVisibleTourElement(step.fallbackTarget, document, viewport)
+  ) {
+    return true;
+  }
+  return false;
+}
+
+function getNoteReadyStep(steps: readonly TourStep[]): TourStep | undefined {
+  return (
+    steps.find((step) => step.target === "record") ??
+    steps.find((step) => !step.opensOwnView && !step.centerIfMissing)
+  );
+}
+
+function isNoteReadyForTour(
+  steps: readonly TourStep[],
+  viewport: Viewport,
+): boolean {
+  const readyStep = getNoteReadyStep(steps);
+  if (!readyStep) {
     return false;
-  });
+  }
+  return isStepTargetVisible(readyStep, viewport);
 }
 
 function findInitialSkippedIndices(
@@ -77,14 +94,10 @@ function findInitialSkippedIndices(
 ): Set<number> {
   const skipped = new Set<number>();
   steps.forEach((step, index) => {
-    if (step.opensOwnView) {
+    if (step.opensOwnView || step.centerIfMissing) {
       return;
     }
-    const primary = findVisibleTourElement(step.target, document, viewport);
-    const fallback = step.fallbackTarget
-      ? findVisibleTourElement(step.fallbackTarget, document, viewport)
-      : null;
-    if (!primary && !fallback) {
+    if (!isStepTargetVisible(step, viewport)) {
       skipped.add(index);
     }
   });
@@ -129,6 +142,10 @@ export function TourOverlay({
   );
   const [targetElement, setTargetElement] = useState<Element | null>(null);
   const [spotlightRect, setSpotlightRect] = useState<Rect | null>(null);
+  const [isCentered, setIsCentered] = useState(false);
+  const [resolvedStepIndex, setResolvedStepIndex] = useState<number | null>(
+    null,
+  );
   const [stepOverride, setStepOverride] = useState<TourStepOverride | null>(
     null,
   );
@@ -140,6 +157,7 @@ export function TourOverlay({
   const directionRef = useRef<1 | -1>(1);
   const skippedRef = useRef<Set<number>>(skippedIndices);
   skippedRef.current = skippedIndices;
+  const confirmedSkippedRef = useRef<Set<number>>(new Set());
 
   const resolveOpenNew = useCallback(
     (tab: TabInput) => {
@@ -160,7 +178,7 @@ export function TourOverlay({
     defaultLeaveOverlayTab();
   }, [leaveOverlayTabProp]);
 
-  // 1. Auto-start after onboarding once a note session tab renders a target.
+  // 1. Auto-start after onboarding once the note page's primary anchor (record) is visible.
   useEffect(() => {
     if (!pendingAutoStart || active) {
       return;
@@ -180,7 +198,7 @@ export function TourOverlay({
         clearPendingAutoStart();
         return true;
       }
-      if (hasAnyDirectTarget(steps, getViewport())) {
+      if (isNoteReadyForTour(steps, getViewport())) {
         start(0);
         return true;
       }
@@ -235,21 +253,27 @@ export function TourOverlay({
     waitTimeoutMs,
   ]);
 
-  // 2. Reset per-run state when the tour starts or stops.
+  // 2. Reset per-run state when the tour starts or stops, waiting for the starting
+  //    note anchor so delayed note rendering does not permanently skip steps.
   useEffect(() => {
     if (!active) {
       setInitializedSession(false);
       setSkippedIndices(new Set());
+      confirmedSkippedRef.current = new Set();
       setTargetElement(null);
       setSpotlightRect(null);
+      setIsCentered(false);
+      setResolvedStepIndex(null);
       setStepOverride(null);
       directionRef.current = 1;
       return;
     }
 
-    const stepAtStart = steps[stepIndex];
-    if (stepAtStart?.opensOwnView) {
+    const startStepIndex = useProductTour.getState().stepIndex;
+    const stepAtStart = steps[startStepIndex];
+    if (stepAtStart?.opensOwnView || stepAtStart?.centerIfMissing) {
       setSkippedIndices(new Set());
+      confirmedSkippedRef.current = new Set();
       setInitializedSession(true);
       return;
     }
@@ -258,17 +282,21 @@ export function TourOverlay({
     const initFromDom = () => {
       if (cancelled) return true;
       const vp = getViewport();
-      if (!hasAnyDirectTarget(steps, vp)) {
+      const ready = stepAtStart
+        ? isStepTargetVisible(stepAtStart, vp)
+        : isNoteReadyForTour(steps, vp);
+      if (!ready) {
         return false;
       }
       const initialSkipped = findInitialSkippedIndices(steps, vp);
       setSkippedIndices(initialSkipped);
+      confirmedSkippedRef.current = new Set();
       setInitializedSession(true);
-      if (initialSkipped.has(stepIndex)) {
+      if (initialSkipped.has(startStepIndex)) {
         const nextValid = steps.findIndex((_, idx) => !initialSkipped.has(idx));
         if (nextValid === -1) {
           closeSilently();
-        } else if (nextValid !== stepIndex) {
+        } else if (nextValid !== startStepIndex) {
           setStepIndex(nextValid);
         }
       }
@@ -315,8 +343,57 @@ export function TourOverlay({
     };
   }, [active, closeSilently, setStepIndex, steps, waitTimeoutMs]);
 
-  // 3. Resolve current step: run beforeShow, find target (waiting after navigation),
-  //    or auto-skip if target is missing/invisible.
+  // 2b. Restore pre-skipped steps if their anchors render into the DOM later
+  //     (e.g. memo mounting after session query resolves, or window widened).
+  useEffect(() => {
+    if (!active || !initializedSession || skippedIndices.size === 0) {
+      return;
+    }
+
+    const syncPreSkipped = () => {
+      const vp = getViewport();
+      let changed = false;
+      const next = new Set(skippedRef.current);
+      for (const idx of skippedRef.current) {
+        if (confirmedSkippedRef.current.has(idx)) {
+          continue;
+        }
+        const candidate = steps[idx];
+        if (
+          candidate &&
+          (candidate.opensOwnView ||
+            candidate.centerIfMissing ||
+            isStepTargetVisible(candidate, vp))
+        ) {
+          next.delete(idx);
+          changed = true;
+        }
+      }
+      if (changed) {
+        setSkippedIndices(next);
+      }
+    };
+
+    const observer =
+      typeof MutationObserver !== "undefined"
+        ? new MutationObserver(syncPreSkipped)
+        : null;
+    observer?.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["data-tour", "class", "style"],
+    });
+    window.addEventListener("resize", syncPreSkipped);
+
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", syncPreSkipped);
+    };
+  }, [active, initializedSession, skippedIndices.size, steps]);
+
+  // 3. Resolve current step: run beforeShow, find target (waiting briefly for
+  //    async DOM updates), then show centered card if centerIfMissing or skip.
   useEffect(() => {
     if (!active || !initializedSession) {
       return;
@@ -334,6 +411,7 @@ export function TourOverlay({
     let timeoutId: number | undefined;
 
     const advancePastMissingStep = () => {
+      confirmedSkippedRef.current.add(stepIndex);
       const nextSkipped = new Set(skippedRef.current);
       nextSkipped.add(stepIndex);
       setSkippedIndices(nextSkipped);
@@ -363,6 +441,20 @@ export function TourOverlay({
       }
 
       closeSilently();
+    };
+
+    const enterCenteredMode = (override: TourStepOverride | null) => {
+      const vp = getViewport();
+      const missingOverride: TourStepOverride | null =
+        !override?.body && step.missingBody
+          ? { ...override, body: step.missingBody }
+          : override;
+      setStepOverride(missingOverride);
+      setTargetElement(null);
+      setSpotlightRect(null);
+      setViewport(vp);
+      setIsCentered(true);
+      setResolvedStepIndex(stepIndex);
     };
 
     const runStep = async () => {
@@ -403,6 +495,7 @@ export function TourOverlay({
         if (el) {
           setStepOverride(resolvedOverride);
           setTargetElement(el);
+          setIsCentered(false);
           setViewport(vp);
           setSpotlightRect(
             computeSpotlightRect(
@@ -411,6 +504,7 @@ export function TourOverlay({
               DEFAULT_SPOTLIGHT_PADDING,
             ),
           );
+          setResolvedStepIndex(stepIndex);
           return true;
         }
         return false;
@@ -420,16 +514,17 @@ export function TourOverlay({
         return;
       }
 
-      const expectsAsyncDom =
-        Boolean(step.opensOwnView) || previousTabType === "settings";
-
-      if (!expectsAsyncDom) {
-        advancePastMissingStep();
-        return;
-      }
-
       setTargetElement(null);
       setSpotlightRect(null);
+      setIsCentered(false);
+      setResolvedStepIndex(null);
+      setStepOverride(null);
+
+      const expectsNavigation =
+        Boolean(step.opensOwnView) || previousTabType === "settings";
+      const stepTimeoutMs = expectsNavigation
+        ? navWaitTimeoutMs
+        : Math.min(navWaitTimeoutMs, STEP_MISSING_WAIT_TIMEOUT_MS);
 
       observer =
         typeof MutationObserver !== "undefined"
@@ -460,9 +555,13 @@ export function TourOverlay({
         if (!cancelled) {
           observer?.disconnect();
           if (intervalId !== undefined) window.clearInterval(intervalId);
-          advancePastMissingStep();
+          if (step.centerIfMissing) {
+            enterCenteredMode(override);
+          } else {
+            advancePastMissingStep();
+          }
         }
-      }, navWaitTimeoutMs);
+      }, stepTimeoutMs);
     };
 
     void runStep();
@@ -485,10 +584,19 @@ export function TourOverlay({
     steps,
   ]);
 
-  // 4. Keep spotlight rect synced on resize, scroll, and target layout changes.
+  // 4. Keep spotlight rect or centered viewport synced on resize, scroll, and layout changes.
   useEffect(() => {
-    if (!active || !targetElement) {
+    if (!active || (!targetElement && !isCentered)) {
       return;
+    }
+
+    if (!targetElement) {
+      const updateViewport = () => setViewport(getViewport());
+      updateViewport();
+      window.addEventListener("resize", updateViewport);
+      return () => {
+        window.removeEventListener("resize", updateViewport);
+      };
     }
 
     const updateRect = () => {
@@ -521,12 +629,12 @@ export function TourOverlay({
       window.removeEventListener("scroll", updateRect, true);
       resizeObserver?.disconnect();
     };
-  }, [active, targetElement]);
+  }, [active, isCentered, targetElement]);
 
   // 5. Measure tooltip card dimensions to prevent viewport overflow.
   useLayoutEffect(() => {
     const card = cardRef.current;
-    if (!card || !active || !spotlightRect) {
+    if (!card || !active || (!spotlightRect && !isCentered)) {
       return;
     }
 
@@ -551,7 +659,7 @@ export function TourOverlay({
     return () => {
       resizeObserver?.disconnect();
     };
-  }, [active, spotlightRect, stepIndex]);
+  }, [active, isCentered, spotlightRect, stepIndex]);
 
   // 6. Focus dialog card when visible & intercept Escape in capture phase.
   useEffect(() => {
@@ -576,10 +684,10 @@ export function TourOverlay({
   }, [active, skip]);
 
   useEffect(() => {
-    if (active && spotlightRect && cardRef.current) {
+    if (active && (spotlightRect || isCentered) && cardRef.current) {
       cardRef.current.focus({ preventScroll: true });
     }
-  }, [active, spotlightRect, stepIndex]);
+  }, [active, isCentered, spotlightRect, stepIndex]);
 
   const progress = useMemo(
     () =>
@@ -592,18 +700,31 @@ export function TourOverlay({
   );
 
   const currentStep = steps[stepIndex];
-  const isVisible = Boolean(active && currentStep && spotlightRect);
+  const isCurrentStepResolved = resolvedStepIndex === stepIndex;
+  const activeSpotlightRect = isCurrentStepResolved ? spotlightRect : null;
+  const activeCentered = isCurrentStepResolved && isCentered;
+  const showOverlay = Boolean(active && initializedSession && currentStep);
 
   const tooltipPosition = useMemo(() => {
-    if (!spotlightRect) {
-      return null;
+    if (activeSpotlightRect) {
+      return computeTooltipPosition({
+        spotlight: activeSpotlightRect,
+        tooltipSize: cardSize,
+        viewport,
+      });
     }
-    return computeTooltipPosition({
-      spotlight: spotlightRect,
-      tooltipSize: cardSize,
-      viewport,
-    });
-  }, [cardSize, spotlightRect, viewport]);
+    if (activeCentered) {
+      return computeCenteredTooltipPosition({
+        tooltipSize: cardSize,
+        viewport,
+      });
+    }
+    return null;
+  }, [activeCentered, activeSpotlightRect, cardSize, viewport]);
+
+  const showCard = Boolean(
+    showOverlay && tooltipPosition && (activeSpotlightRect || activeCentered),
+  );
 
   const handleNext = useCallback(() => {
     if (progress.isLast || progress.nextIndex === null) {
@@ -640,11 +761,12 @@ export function TourOverlay({
 
   return createPortal(
     <AnimatePresence>
-      {isVisible && spotlightRect && tooltipPosition && currentStep ? (
+      {showOverlay && currentStep ? (
         <motion.div
           key="product-tour-overlay"
           data-tour-overlay
           data-tour-step={currentStep.id}
+          data-tour-centered={activeCentered ? "true" : undefined}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -662,119 +784,133 @@ export function TourOverlay({
             onContextMenu={blockInteraction}
           />
 
-          {/* Dimmed mask with spotlight cutout */}
+          {/* Dimmed mask — with spotlight cutout only when a target rect exists */}
           <svg
             aria-hidden="true"
             className="pointer-events-none fixed inset-0 h-full w-full"
           >
-            <defs>
-              <mask id={maskId}>
-                <rect width="100%" height="100%" fill="white" />
+            {activeSpotlightRect ? (
+              <>
+                <defs>
+                  <mask id={maskId}>
+                    <rect width="100%" height="100%" fill="white" />
+                    <rect
+                      x={activeSpotlightRect.left}
+                      y={activeSpotlightRect.top}
+                      width={activeSpotlightRect.width}
+                      height={activeSpotlightRect.height}
+                      rx={10}
+                      ry={10}
+                      fill="black"
+                    />
+                  </mask>
+                </defs>
                 <rect
-                  x={spotlightRect.left}
-                  y={spotlightRect.top}
-                  width={spotlightRect.width}
-                  height={spotlightRect.height}
-                  rx={10}
-                  ry={10}
-                  fill="black"
+                  width="100%"
+                  height="100%"
+                  mask={`url(#${maskId})`}
+                  className="fill-black/50 dark:fill-black/65"
                 />
-              </mask>
-            </defs>
-            <rect
-              width="100%"
-              height="100%"
-              mask={`url(#${maskId})`}
-              className="fill-black/50 dark:fill-black/65"
-            />
+              </>
+            ) : (
+              <rect
+                width="100%"
+                height="100%"
+                className="fill-black/50 dark:fill-black/65"
+              />
+            )}
           </svg>
 
           {/* Highlight border around the cutout */}
-          <motion.div
-            aria-hidden="true"
-            data-tour-spotlight
-            className="border-ring/70 pointer-events-none fixed rounded-[10px] border-2 shadow-sm"
-            initial={false}
-            animate={{
-              top: spotlightRect.top,
-              left: spotlightRect.left,
-              width: spotlightRect.width,
-              height: spotlightRect.height,
-            }}
-            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-          />
+          {activeSpotlightRect ? (
+            <motion.div
+              aria-hidden="true"
+              data-tour-spotlight
+              className="border-ring/70 pointer-events-none fixed rounded-[10px] border-2 shadow-sm"
+              initial={false}
+              animate={{
+                top: activeSpotlightRect.top,
+                left: activeSpotlightRect.left,
+                width: activeSpotlightRect.width,
+                height: activeSpotlightRect.height,
+              }}
+              transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+            />
+          ) : null}
 
           {/* Popover card */}
-          <motion.div
-            ref={cardRef}
-            role="dialog"
-            aria-modal="true"
-            aria-label={titleText}
-            tabIndex={-1}
-            data-tour-card
-            data-placement={tooltipPosition.placement}
-            initial={{ opacity: 0, scale: 0.96 }}
-            animate={{
-              opacity: 1,
-              scale: 1,
-              top: tooltipPosition.top,
-              left: tooltipPosition.left,
-            }}
-            exit={{ opacity: 0, scale: 0.96 }}
-            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-            className="border-border bg-popover text-popover-foreground fixed z-[9999] w-80 max-w-[calc(100vw-24px)] rounded-xl border p-4 shadow-lg focus:outline-none"
-          >
-            <div className="mb-1.5 flex items-baseline justify-between gap-3">
-              <h2 className="text-foreground text-sm font-semibold">
-                {titleText}
-              </h2>
-              <span
-                data-tour-progress
-                className="text-muted-foreground shrink-0 text-xs tabular-nums"
-              >
-                {progress.position}/{progress.total}
-              </span>
-            </div>
-
-            <p className="text-muted-foreground text-[13px] leading-relaxed">
-              {bodyText}
-            </p>
-
-            <div className="mt-4 flex items-center justify-between gap-2">
-              <button
-                type="button"
-                onClick={skip}
-                className="text-muted-foreground hover:text-foreground cursor-pointer text-xs transition-colors"
-              >
-                <Trans>Skip tour</Trans>
-              </button>
-
-              <div className="flex items-center gap-1.5">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  disabled={progress.isFirst}
-                  onClick={handlePrev}
+          {showCard && tooltipPosition ? (
+            <motion.div
+              ref={cardRef}
+              role="dialog"
+              aria-modal="true"
+              aria-label={titleText}
+              tabIndex={-1}
+              data-tour-card
+              data-placement={tooltipPosition.placement}
+              initial={{ opacity: 0, scale: 0.96 }}
+              animate={{
+                opacity: 1,
+                scale: 1,
+                top: tooltipPosition.top,
+                left: tooltipPosition.left,
+              }}
+              exit={{ opacity: 0, scale: 0.96 }}
+              transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+              className="border-border bg-popover text-popover-foreground fixed z-[9999] w-80 max-w-[calc(100vw-24px)] rounded-xl border p-4 shadow-lg focus:outline-none"
+            >
+              <div className="mb-1.5 flex items-baseline justify-between gap-3">
+                <h2 className="text-foreground text-sm font-semibold">
+                  {titleText}
+                </h2>
+                <span
+                  data-tour-progress
+                  className="text-muted-foreground shrink-0 text-xs tabular-nums"
                 >
-                  <Trans>Previous</Trans>
-                </Button>
-                <Button
-                  type="button"
-                  variant="default"
-                  size="sm"
-                  onClick={handleNext}
-                  className="bg-foreground text-background hover:bg-foreground/90 px-3"
-                >
-                  {progress.isLast ? (
-                    <Trans>Done</Trans>
-                  ) : (
-                    <Trans>Next</Trans>
-                  )}
-                </Button>
+                  {progress.position}/{progress.total}
+                </span>
               </div>
-            </div>
-          </motion.div>
+
+              <p className="text-muted-foreground text-[13px] leading-relaxed">
+                {bodyText}
+              </p>
+
+              <div className="mt-4 flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={skip}
+                  className="text-muted-foreground hover:text-foreground cursor-pointer text-xs transition-colors"
+                >
+                  <Trans>Skip tour</Trans>
+                </button>
+
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={progress.isFirst}
+                    onClick={handlePrev}
+                  >
+                    <Trans>Previous</Trans>
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="default"
+                    size="sm"
+                    onClick={handleNext}
+                    className="bg-foreground text-background hover:bg-foreground/90 px-3"
+                  >
+                    {progress.isLast ? (
+                      <Trans>Done</Trans>
+                    ) : (
+                      <Trans>Next</Trans>
+                    )}
+                  </Button>
+                </div>
+              </div>
+            </motion.div>
+          ) : null}
         </motion.div>
       ) : null}
     </AnimatePresence>,

@@ -116,10 +116,10 @@ describe("TourOverlay", () => {
       recordClick,
     );
     mountAnchor("memo", { top: 80, left: 260, width: 600, height: 300 });
-    // transcript intentionally has 0x0 size -> must be skipped and excluded from total
-    mountAnchor("transcript", { top: 12, left: 320, width: 0, height: 0 });
+    mountAnchor("transcript", { top: 12, left: 320, width: 84, height: 28 });
     mountAnchor("ask", { top: 730, left: 320, width: 520, height: 40 });
-    mountAnchor("more", { top: 12, left: 1140, width: 32, height: 32 });
+    // more intentionally has 0x0 size -> must be skipped and excluded from total
+    mountAnchor("more", { top: 12, left: 1140, width: 0, height: 0 });
     mountAnchor("sidebar", { top: 12, left: 84, width: 28, height: 28 });
 
     const openNew = vi.fn((tab) => {
@@ -134,7 +134,7 @@ describe("TourOverlay", () => {
       useProductTour.getState().start();
     });
 
-    // Step 1/6 (transcript skipped)
+    // Step 1/6 (more skipped)
     await waitFor(() => {
       expect(screen.getByRole("dialog")).toBeTruthy();
     });
@@ -163,26 +163,36 @@ describe("TourOverlay", () => {
       document.querySelector("[data-tour-progress]")?.textContent,
     ).toBe("2/6");
 
-    // Next -> skips transcript -> ask (3/6)
+    // Next -> transcript (3/6, highlighted because transcript anchor is visible)
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    await waitFor(() => {
+      expect(screen.getByText("Live transcript")).toBeTruthy();
+    });
+    expect(
+      document.querySelector("[data-tour-progress]")?.textContent,
+    ).toBe("3/6");
+    expect(document.querySelector("[data-tour-spotlight]")).not.toBeNull();
+    expect(
+      screen.queryByText(/The Transcript tab appears once you start recording/),
+    ).toBeNull();
+
+    // Next -> ask (4/6)
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
     await waitFor(() => {
       expect(screen.getByText("Ask anything")).toBeTruthy();
     });
     expect(
       document.querySelector("[data-tour-progress]")?.textContent,
-    ).toBe("3/6");
+    ).toBe("4/6");
 
-    // Next -> more (4/6)
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
-    await waitFor(() => {
-      expect(screen.getByText("More options")).toBeTruthy();
-    });
-
-    // Next -> sidebar (5/6)
+    // Next -> skips more -> sidebar (5/6)
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
     await waitFor(() => {
       expect(screen.getByText("New note & past meetings")).toBeTruthy();
     });
+    expect(
+      document.querySelector("[data-tour-progress]")?.textContent,
+    ).toBe("5/6");
 
     // Next -> advisor (6/6), opens Settings -> advisor
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
@@ -218,7 +228,15 @@ describe("TourOverlay", () => {
     await waitFor(() => {
       expect(screen.getByText("Start & stop recording")).toBeTruthy();
     });
+    expect(document.querySelector("[data-tour-progress]")?.textContent).toBe("1/4");
 
+    // Next -> transcript (centered)
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    await waitFor(() => {
+      expect(screen.getByText("Live transcript")).toBeTruthy();
+    });
+
+    // Next -> sidebar-toggle
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
     await waitFor(() => {
       expect(screen.getByText("Expand sidebar")).toBeTruthy();
@@ -299,5 +317,174 @@ describe("TourOverlay", () => {
     });
     expect(useProductTour.getState().active).toBe(false);
     expect(useProductTour.getState().pendingAutoStart).toBe(false);
+  });
+
+  it("waits for the record anchor before auto-starting so delayed note targets are not permanently skipped", async () => {
+    // Only the shell sidebar anchor is mounted right after onboarding ends.
+    mountAnchor("sidebar", { top: 12, left: 84, width: 28, height: 28 });
+
+    const openNew = vi.fn((tab) => {
+      if (tab.type === "settings" && tab.state?.tab === "advisor") {
+        mountAnchor("advisor", { top: 220, left: 300, width: 560, height: 240 });
+      }
+    });
+
+    renderTour({ openNew, waitTimeoutMs: 400, navWaitTimeoutMs: 120 });
+
+    act(() => {
+      requestProductTourAutoStart();
+    });
+
+    // Must not start prematurely while only sidebar is mounted.
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    expect(useProductTour.getState().active).toBe(false);
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    // Note session tab finishes mounting its anchors (blank note: no transcript anchor).
+    act(() => {
+      mountAnchor("record", { top: 12, left: 1040, width: 90, height: 32 });
+      mountAnchor("memo", { top: 80, left: 260, width: 600, height: 300 });
+      mountAnchor("ask", { top: 730, left: 320, width: 520, height: 40 });
+      mountAnchor("more", { top: 12, left: 1140, width: 32, height: 32 });
+    });
+
+    const expectedSteps = [
+      { id: "record", title: "Start & stop recording", progress: "1/7", centered: false },
+      { id: "memo", title: "Jot down memos", progress: "2/7", centered: false },
+      { id: "transcript", title: "Live transcript", progress: "3/7", centered: true },
+      { id: "ask", title: "Ask anything", progress: "4/7", centered: false },
+      { id: "more", title: "More options", progress: "5/7", centered: false },
+      { id: "sidebar", title: "New note & past meetings", progress: "6/7", centered: false },
+      { id: "advisor", title: "Meeting advisor", progress: "7/7", centered: false },
+    ];
+
+    for (const [index, expected] of expectedSteps.entries()) {
+      await waitFor(() => {
+        expect(screen.getByText(expected.title)).toBeTruthy();
+        expect(
+          document.querySelector("[data-tour-overlay]")?.getAttribute("data-tour-step"),
+        ).toBe(expected.id);
+      });
+      expect(document.querySelector("[data-tour-progress]")?.textContent).toBe(
+        expected.progress,
+      );
+      if (expected.centered) {
+        expect(document.querySelector("[data-tour-spotlight]")).toBeNull();
+      } else {
+        expect(document.querySelector("[data-tour-spotlight]")).not.toBeNull();
+      }
+
+      const buttonName = index === expectedSteps.length - 1 ? "Done" : "Next";
+      fireEvent.click(screen.getByRole("button", { name: buttonName }));
+    }
+
+    await waitFor(() => {
+      expect(useProductTour.getState().active).toBe(false);
+    });
+    expect(isTourDone()).toBe(true);
+  });
+
+  it("shows the transcript step as a centered card without spotlight when the transcript anchor never appears", async () => {
+    mountAnchor("record", { top: 12, left: 1040, width: 90, height: 32 });
+    mountAnchor("memo", { top: 80, left: 260, width: 600, height: 300 });
+    mountAnchor("ask", { top: 730, left: 320, width: 520, height: 40 });
+    mountAnchor("more", { top: 12, left: 1140, width: 32, height: 32 });
+    mountAnchor("sidebar", { top: 12, left: 84, width: 28, height: 28 });
+
+    renderTour();
+
+    act(() => {
+      useProductTour.getState().start();
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText("Start & stop recording")).toBeTruthy();
+    });
+    expect(document.querySelector("[data-tour-progress]")?.textContent).toBe("1/7");
+
+    // Step 1 -> Step 2 (memo)
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    await waitFor(() => {
+      expect(screen.getByText("Jot down memos")).toBeTruthy();
+    });
+
+    // Step 2 -> Step 3 (transcript, centered card)
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    await waitFor(() => {
+      expect(screen.getByText("Live transcript")).toBeTruthy();
+      expect(
+        screen.getByText(/The Transcript tab appears once you start recording/),
+      ).toBeTruthy();
+    });
+    expect(document.querySelector("[data-tour-progress]")?.textContent).toBe("3/7");
+    expect(document.querySelector("[data-tour-spotlight]")).toBeNull();
+    expect(
+      document.querySelector("[data-tour-card]")?.getAttribute("data-placement"),
+    ).toBe("center");
+    expect(document.querySelector("[data-tour-overlay] mask")).toBeNull();
+
+    // Navigation controls still work from the centered card
+    expect(screen.getByRole("button", { name: "Previous" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Skip tour" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    await waitFor(() => {
+      expect(screen.getByText("Ask anything")).toBeTruthy();
+    });
+    expect(document.querySelector("[data-tour-progress]")?.textContent).toBe("4/7");
+  });
+
+  it("abandons auto-start after timeout without starting a partial tour when record never appears", async () => {
+    mountAnchor("sidebar", { top: 12, left: 84, width: 28, height: 28 });
+
+    renderTour({ waitTimeoutMs: 100 });
+
+    act(() => {
+      requestProductTourAutoStart();
+    });
+
+    await waitFor(
+      () => {
+        expect(useProductTour.getState().pendingAutoStart).toBe(false);
+      },
+      { timeout: 500 },
+    );
+
+    expect(useProductTour.getState().active).toBe(false);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(isTourDone()).toBe(false);
+  });
+
+  it("restores a step whose anchor mounts after the tour has already started instead of permanently skipping it", async () => {
+    mountAnchor("record", { top: 12, left: 1040, width: 90, height: 32 });
+    mountAnchor("ask", { top: 730, left: 320, width: 520, height: 40 });
+    mountAnchor("more", { top: 12, left: 1140, width: 32, height: 32 });
+    mountAnchor("sidebar", { top: 12, left: 84, width: 28, height: 28 });
+
+    renderTour();
+
+    act(() => {
+      useProductTour.getState().start();
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText("Start & stop recording")).toBeTruthy();
+    });
+    // Initially memo is absent (e.g. session loading) -> total reflects 6 steps
+    expect(document.querySelector("[data-tour-progress]")?.textContent).toBe("1/6");
+
+    // memo mounts shortly after record
+    act(() => {
+      mountAnchor("memo", { top: 80, left: 260, width: 600, height: 300 });
+    });
+
+    await waitFor(() => {
+      expect(document.querySelector("[data-tour-progress]")?.textContent).toBe("1/7");
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    await waitFor(() => {
+      expect(screen.getByText("Jot down memos")).toBeTruthy();
+    });
+    expect(document.querySelector("[data-tour-progress]")?.textContent).toBe("2/7");
   });
 });

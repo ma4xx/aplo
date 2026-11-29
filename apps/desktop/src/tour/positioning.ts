@@ -160,6 +160,30 @@ export function computeTooltipPosition({
   };
 }
 
+export function computeCenteredTooltipPosition({
+  tooltipSize,
+  viewport,
+  margin = DEFAULT_VIEWPORT_MARGIN,
+}: {
+  tooltipSize: Size;
+  viewport: Viewport;
+  margin?: number;
+}): TooltipPosition {
+  const safeMargin = Math.min(
+    margin,
+    Math.max(0, Math.floor((viewport.width - tooltipSize.width) / 2)),
+    Math.max(0, Math.floor((viewport.height - tooltipSize.height) / 2)),
+  );
+  const maxLeft = Math.max(safeMargin, viewport.width - safeMargin - tooltipSize.width);
+  const maxTop = Math.max(safeMargin, viewport.height - safeMargin - tooltipSize.height);
+
+  return {
+    top: clamp(Math.round((viewport.height - tooltipSize.height) / 2), safeMargin, maxTop),
+    left: clamp(Math.round((viewport.width - tooltipSize.width) / 2), safeMargin, maxLeft),
+    placement: "center",
+  };
+}
+
 export interface StepProgress {
   includedIndices: number[];
   position: number;

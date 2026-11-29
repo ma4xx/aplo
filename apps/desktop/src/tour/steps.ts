@@ -23,8 +23,10 @@ export interface TourStep {
   target: string;
   fallbackTarget?: string;
   opensOwnView?: boolean;
+  centerIfMissing?: boolean;
   title: MessageDescriptor;
   body: MessageDescriptor;
+  missingBody?: MessageDescriptor;
   beforeShow?: (
     ctx: TourStepContext,
   ) => TourStepOverride | void | Promise<TourStepOverride | void>;
@@ -91,8 +93,10 @@ export const PRODUCT_TOUR_STEPS: readonly TourStep[] = [
   {
     id: "transcript",
     target: "transcript",
+    centerIfMissing: true,
     title: msg`Live transcript`,
     body: msg`Spoken words appear here in real time while recording. Once you switch to this tab, right-click it to copy, resume listening, or re-transcribe.`,
+    missingBody: msg`Spoken words appear here in real time while recording. Once you switch to this tab, right-click it to copy, resume listening, or re-transcribe. The Transcript tab appears once you start recording.`,
     beforeShow: (ctx) => {
       if (ctx.getCurrentTabType() === "settings") {
         ctx.leaveOverlayTab();

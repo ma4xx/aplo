@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  computeCenteredTooltipPosition,
   computeSpotlightRect,
   computeTooltipPosition,
   isRectVisible,
@@ -115,6 +116,19 @@ describe("computeTooltipPosition", () => {
     expect(pos.top).toBeGreaterThanOrEqual(12);
     expect(pos.left + tooltipSize.width).toBeLessThanOrEqual(viewport.width - 12);
     expect(pos.top + tooltipSize.height).toBeLessThanOrEqual(viewport.height - 12);
+  });
+
+  it("centers a missing-target card in the viewport and clamps to margins", () => {
+    const pos = computeCenteredTooltipPosition({
+      tooltipSize,
+      viewport,
+    });
+
+    expect(pos).toEqual({
+      top: 320,
+      left: 440,
+      placement: "center",
+    });
   });
 });
 

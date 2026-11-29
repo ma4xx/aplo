@@ -1,5 +1,6 @@
 export { TourOverlay, type TourOverlayProps } from "./overlay";
 export {
+  computeCenteredTooltipPosition,
   computeSpotlightRect,
   computeTooltipPosition,
   isRectVisible,

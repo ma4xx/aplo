@@ -7340,6 +7340,10 @@ msgstr "对着应用中当前聚焦的文本框说话。结束后会显示逐字
 msgid "Spoken words appear here in real time while recording. Once you switch to this tab, right-click it to copy, resume listening, or re-transcribe."
 msgstr "录音的文字会实时出现在这里；切到这个标签后，右键可以复制、继续录音或重新转写。"
 
+#: src/tour/steps.ts
+msgid "Spoken words appear here in real time while recording. Once you switch to this tab, right-click it to copy, resume listening, or re-transcribe. The Transcript tab appears once you start recording."
+msgstr "录音的文字会实时出现在这里；切到这个标签后，右键可以复制、继续录音或重新转写。开始录音后会出现「逐字稿」标签。"
+
 #: src/settings/general/storage/legacy-cleanup.tsx
 msgid "SQLite migration verification is incomplete"
 msgstr "SQLite 迁移验证未完成"
