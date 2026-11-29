@@ -1,6 +1,11 @@
 import { describe, expect, test } from "vitest";
 
-import { isDeprecatedSttModel, PROVIDERS } from "./shared";
+import {
+  HIDDEN_LOCAL_STT_MODELS_ZH,
+  isDeprecatedSttModel,
+  isLocalSttModelHidden,
+  PROVIDERS,
+} from "./shared";
 
 describe("STT model deprecation", () => {
   test("only keeps deprecated models that have no replacement", () => {
@@ -45,5 +50,70 @@ describe("STT model deprecation", () => {
     expect(nari.disabled).toBe(false);
     expect(nari.baseUrl).toBe("https://api.narilabs.com");
     expect(nari.models).toEqual(["qwen3-asr-fast", "qwen3-asr"]);
+  });
+});
+
+describe("isLocalSttModelHidden", () => {
+  const hiddenModels = [
+    "soniqo-parakeet-streaming",
+    "soniqo-parakeet-batch",
+    "soniqo-omnilingual",
+    "am-parakeet-v2",
+    "am-parakeet-v3",
+  ];
+
+  const alwaysVisibleModels = [
+    "soniqo-qwen3-small",
+    "apple-speech",
+    "local-file",
+    "am-whisper-large-v3",
+    "QuantizedSmall",
+  ];
+
+  test("hides Parakeet and Omnilingual local models in zh locales", () => {
+    for (const model of hiddenModels) {
+      expect(HIDDEN_LOCAL_STT_MODELS_ZH.has(model)).toBe(true);
+      expect(isLocalSttModelHidden(model, "zh")).toBe(true);
+      expect(isLocalSttModelHidden(model, "zh-CN")).toBe(true);
+      expect(isLocalSttModelHidden(model, "zh-Hans")).toBe(true);
+    }
+  });
+
+  test("keeps all local models visible in non-zh locales", () => {
+    for (const locale of ["en", "ja", "de", undefined]) {
+      for (const model of [...hiddenModels, ...alwaysVisibleModels]) {
+        expect(isLocalSttModelHidden(model, locale)).toBe(false);
+      }
+    }
+  });
+
+  test("keeps Qwen3, Apple Speech, BYO-model, and Whisper visible in zh", () => {
+    for (const model of alwaysVisibleModels) {
+      expect(isLocalSttModelHidden(model, "zh")).toBe(false);
+    }
+  });
+
+  test("keeps a hidden model visible in zh when it is the currently selected model", () => {
+    expect(
+      isLocalSttModelHidden(
+        "soniqo-parakeet-streaming",
+        "zh",
+        "soniqo-parakeet-streaming",
+      ),
+    ).toBe(false);
+    expect(
+      isLocalSttModelHidden(
+        "soniqo-omnilingual",
+        "zh",
+        "soniqo-omnilingual",
+      ),
+    ).toBe(false);
+    expect(
+      isLocalSttModelHidden(
+        "soniqo-parakeet-batch",
+        "zh",
+        "soniqo-parakeet-streaming",
+      ),
+    ).toBe(true);
   });
 });

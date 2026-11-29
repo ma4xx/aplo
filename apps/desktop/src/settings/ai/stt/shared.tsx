@@ -27,6 +27,7 @@ import type { LocalModel } from "@anlg/plugin-local-stt";
 import { Cpu, Shuffle, Waveform } from "@anlg/ui/components/icons";
 
 import { env } from "~/env";
+import { resolveDisplayLocale } from "~/i18n/locales";
 import {
   AnarlogProviderIcon,
   ProviderBrandImage,
@@ -354,6 +355,38 @@ export function isDeprecatedSttModel(
   }
 
   return DEPRECATED_STT_MODELS[provider]?.includes(model) === true;
+}
+
+// On-device models hidden in the Chinese UI because they either do not support
+// Chinese (Parakeet) or perform poorly on Chinese speech (Omnilingual). They
+// stay in the codebase and remain visible in other UI languages, or when the
+// user already has one selected as their active transcription model.
+export const HIDDEN_LOCAL_STT_MODELS_ZH: ReadonlySet<string> = new Set([
+  "soniqo-parakeet-streaming",
+  "soniqo-parakeet-batch",
+  "soniqo-omnilingual",
+  "am-parakeet-v2",
+  "am-parakeet-v3",
+]);
+
+export function isLocalSttModelHidden(
+  model: string | null | undefined,
+  locale: string | null | undefined,
+  currentSttModel?: string | null,
+): boolean {
+  if (!model) {
+    return false;
+  }
+
+  if (resolveDisplayLocale(locale) !== "zh") {
+    return false;
+  }
+
+  if (currentSttModel && currentSttModel === model) {
+    return false;
+  }
+
+  return HIDDEN_LOCAL_STT_MODELS_ZH.has(model);
 }
 
 export function displayModelLabel(model: string, displayName?: string) {

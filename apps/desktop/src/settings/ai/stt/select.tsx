@@ -61,6 +61,7 @@ import {
   formatDownloadProgress,
   formatModelSize,
   isDeprecatedSttModel,
+  isLocalSttModelHidden,
   type ProviderId,
   PROVIDERS,
   sttModelQueries,
@@ -712,12 +713,14 @@ export function useConfiguredMapping(): {
   >;
   isReady: boolean;
 } {
+  const { i18n } = useLingui();
   const billing = useBillingAccess();
   const availability = useProviderAvailability("stt", PROVIDERS);
   const { providers: configuredProviders, isReady } =
     useAiProvidersState("stt");
-  const { local_stt_model_path } = useConfigValues([
+  const { local_stt_model_path, current_stt_model } = useConfigValues([
     "local_stt_model_path",
+    "current_stt_model",
   ] as const);
 
   const deviceInfo = useQuery({
@@ -738,7 +741,9 @@ export function useConfiguredMapping(): {
     staleTime: Infinity,
   });
 
-  const localModels = supportedModels.data ?? [];
+  const localModels = (supportedModels.data ?? []).filter(
+    (m) => !isLocalSttModelHidden(m.key, i18n?.locale, current_stt_model),
+  );
   const soniqoModels = localModels.filter((m) => m.model_type === "soniqo");
   // Listed only when the backend reports macOS 26 with Apple Speech available.
   const appleSpeechModels = localModels.filter(
