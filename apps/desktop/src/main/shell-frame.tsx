@@ -15,6 +15,7 @@ import {
   useCustomSidebarEffect,
 } from "~/sidebar/use-custom-sidebar";
 import { useTabs } from "~/store/zustand/tabs";
+import { TourOverlay } from "~/tour";
 
 export function ClassicMainShellFrame() {
   const { leftsidebar } = useShell();
@@ -57,6 +58,7 @@ export function ClassicMainShellFrame() {
       ) : null}
       <div className="min-h-0 flex-1">{shell}</div>
       <DevtoolsStatusBar />
+      <TourOverlay />
     </div>
   );
 }

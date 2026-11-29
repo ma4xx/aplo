@@ -54,9 +54,17 @@ vi.mock("~/types/tauri.gen", () => ({
 import { FinalSection, finishOnboarding } from "./final";
 import { resetOnboardingProgress, useOnboardingProgress } from "./progress";
 
+import { listenerStore } from "~/store/zustand/listener/instance";
+import { clearTourDone, markTourDone, useProductTour } from "~/tour/store";
+
+const initialLiveState = listenerStore.getState().live;
+
 beforeEach(() => {
   vi.clearAllMocks();
   resetOnboardingProgress();
+  clearTourDone();
+  useProductTour.getState().reset();
+  listenerStore.setState({ live: { ...initialLiveState, status: "inactive" } });
   mocks.analyticsEvent.mockResolvedValue(null);
   mocks.flushAutomaticRelaunch.mockResolvedValue(false);
   mocks.getOrCreateWelcomeSession.mockResolvedValue("welcome-session");
@@ -67,6 +75,9 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   resetOnboardingProgress();
+  clearTourDone();
+  useProductTour.getState().reset();
+  listenerStore.setState({ live: { ...initialLiveState, status: "inactive" } });
 });
 
 it("opens a blank note when welcome-note creation fails", async () => {
@@ -175,4 +186,22 @@ it("resets onboarding progress after finishing successfully", async () => {
     assistantSettingsOpened: false,
   });
   expect(onContinue).toHaveBeenCalledWith("welcome-session");
+});
+
+it("queues product tour auto-start after finishing onboarding when unseen and idle", async () => {
+  const onContinue = vi.fn();
+  await finishOnboarding(onContinue);
+
+  expect(useProductTour.getState().pendingAutoStart).toBe(true);
+});
+
+it("does not queue product tour auto-start when already completed or recording", async () => {
+  markTourDone();
+  await finishOnboarding(vi.fn());
+  expect(useProductTour.getState().pendingAutoStart).toBe(false);
+
+  clearTourDone();
+  listenerStore.setState({ live: { ...initialLiveState, status: "active" } });
+  await finishOnboarding(vi.fn());
+  expect(useProductTour.getState().pendingAutoStart).toBe(false);
 });

@@ -9,7 +9,9 @@ import { Button } from "@anlg/ui/components/ui/button";
 import { resetOnboardingProgress } from "~/onboarding/progress";
 import { SettingRow, SettingSwitchRow } from "~/settings/setting-row";
 import { APP_UPDATES_ENABLED } from "~/shared/features";
+import { useNewNote } from "~/shared/useNewNote";
 import { useTabs } from "~/store/zustand/tabs";
+import { useProductTour } from "~/tour/store";
 
 export const privacyMessages = {
   title: msg`Privacy`,
@@ -39,6 +41,9 @@ export function AppSettingsView({
   showTrayIcon,
 }: AppSettingsViewProps) {
   const openNew = useTabs((state) => state.openNew);
+  const currentTab = useTabs((state) => state.currentTab);
+  const openNewNote = useNewNote({ behavior: "new" });
+  const startProductTour = useProductTour((state) => state.start);
   const version = useQuery({
     queryKey: ["app-version"],
     queryFn: getVersion,
@@ -128,6 +133,33 @@ export function AppSettingsView({
                 onClick={() => {
                   resetOnboardingProgress();
                   openNew({ type: "onboarding" });
+                }}
+              >
+                <Trans>Run again</Trans>
+              </Button>
+            )}
+          </SettingRow>
+          <SettingRow
+            title={<Trans>Product tour</Trans>}
+            description={
+              <Trans>
+                See where recording, transcripts, Ask anything, and Meeting
+                advisor live.
+              </Trans>
+            }
+            controlWidth="content"
+          >
+            {(labelProps) => (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                aria-describedby={labelProps["aria-describedby"]}
+                onClick={() => {
+                  if (currentTab?.type !== "sessions") {
+                    openNewNote();
+                  }
+                  startProductTour();
                 }}
               >
                 <Trans>Run again</Trans>

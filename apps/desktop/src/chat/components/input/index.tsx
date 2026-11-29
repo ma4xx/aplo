@@ -231,6 +231,7 @@ function Container({
       {indicator}
       <div
         data-chat-input-surface={isFloating ? "floating" : "elevated"}
+        data-tour="ask"
         className={cn([
           "flex max-h-full border",
           isFloating

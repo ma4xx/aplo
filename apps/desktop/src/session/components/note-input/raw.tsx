@@ -307,7 +307,7 @@ export const RawEditor = forwardRef<
         isActive={isAudioDragActive}
       >
         <>
-          <div className="relative min-h-full">
+          <div data-tour="memo" className="relative min-h-full">
             <NoteEditor
               ref={setEditorRef}
               className={cn(["session-note-editor", className])}

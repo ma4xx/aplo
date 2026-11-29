@@ -22,6 +22,7 @@ import {
 import { createSession } from "~/session/queries";
 import { UPSTREAM_COMMUNITY_ENABLED } from "~/shared/features";
 import { flushAutomaticRelaunch } from "~/shared/relaunch";
+import { requestProductTourAutoStart } from "~/tour/store";
 import { commands } from "~/types/tauri.gen";
 
 const SOCIALS = [
@@ -159,6 +160,7 @@ export async function finishOnboarding(
     .catch(console.error);
   setPendingWelcomeSession(welcomeSessionId);
   resetOnboardingProgress();
+  requestProductTourAutoStart();
   if (await flushAutomaticRelaunch()) {
     return;
   }

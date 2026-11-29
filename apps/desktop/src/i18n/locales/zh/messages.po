@@ -993,8 +993,13 @@ msgstr "批准"
 msgid "Are you in a meeting?"
 msgstr "你正在开会吗？"
 
+#: src/tour/steps.ts
+msgid "Ask AI anytime during a meeting — it reads the transcript so far. Set up your own AI assistant in Settings → Intelligence first."
+msgstr "会议中随时可以问 AI，它会参考到目前为止的逐字稿；需要先在「设置 → 智能」里配置你自己的 AI 助手。"
+
 #: src/chat/components/input/index.tsx
 #: src/shared/chat-cta.tsx
+#: src/tour/steps.ts
 msgid "Ask anything"
 msgstr "随便问"
 
@@ -1747,6 +1752,10 @@ msgstr "点击右上角的 **加入并录制**。它会打开一场私密的预�
 #: src/settings/dictation.tsx
 msgid "Click here, then use your dictation shortcut."
 msgstr "点击这里，然后使用你的听写快捷键。"
+
+#: src/tour/steps.ts
+msgid "Click Record to start capturing audio, and Stop when you finish. Press ⌘⇧N anytime to open a new meeting note and start recording right away."
+msgstr "点「录制」开始录音，说完点「停止」；任何时候按 ⌘⇧N 可以新开一场会议并立刻开始录音。"
 
 #: src/onboarding/trial.tsx
 msgid "Click Start recording and say a sentence."
@@ -2955,6 +2964,7 @@ msgstr "不保存"
 
 #: src/resource-sharing/share-dialog.tsx
 #: src/settings/sync/index.tsx
+#: src/tour/overlay.tsx
 msgid "Done"
 msgstr "完成"
 
@@ -3338,6 +3348,10 @@ msgstr "从检测中排除的应用"
 #: src/meeting-float/overlay/bar.tsx
 msgid "Expand live transcript"
 msgstr "展开实时逐字稿"
+
+#: src/tour/steps.ts
+msgid "Expand sidebar"
+msgstr "展开侧边栏"
 
 #: src/settings/automations/index.tsx
 msgid "Expected output"
@@ -3966,6 +3980,10 @@ msgstr "包含会议 ID"
 msgid "Includes imported transcripts. Deleted conversations are excluded."
 msgstr "包含已导入的逐字稿，不包含已删除的对话。"
 
+#: src/tour/steps.ts
+msgid "Includes meeting info, version history, start or resume listening, audio upload, export, open in a new window, and the floating panel while recording. Click it after the tour to explore."
+msgstr "里面有会议信息、版本历史、开始或继续录音、上传音频、导出、在新窗口中打开，录音时还能打开悬浮面板；导览结束后可以点一下看看。"
+
 #: src/settings/general/timezone.tsx
 msgid "India"
 msgstr "印度"
@@ -4124,6 +4142,10 @@ msgstr "加入已安排的会议"
 #: src/settings/team/index.tsx
 msgid "Joined {0}"
 msgstr "已加入 {0}"
+
+#: src/tour/steps.ts
+msgid "Jot down memos"
+msgstr "随手记要点"
 
 #: src/onboarding/account/after-login.tsx
 msgid "Keep {PRO_TRIAL_DAYS} days"
@@ -4316,6 +4338,7 @@ msgid "Live preview is unavailable. Your text will appear when you finish."
 msgstr "暂无法实时预览。结束后文字会显示出来。"
 
 #: src/meeting-float/route-state.ts
+#: src/tour/steps.ts
 msgid "Live transcript"
 msgstr "实时逐字稿"
 
@@ -4558,8 +4581,13 @@ msgstr "会议"
 
 #: src/settings/advisor/index.tsx
 #: src/sidebar/settings-nav-groups.ts
+#: src/tour/steps.ts
 msgid "Meeting advisor"
 msgstr "会中参谋"
+
+#: src/tour/steps.ts
+msgid "Meeting advisor shapes how AI helps you in a meeting. The default prompt is written for a product manager — tailor it to your own role, like sales, law, or research."
+msgstr "「会中参谋」决定 AI 在会议里怎么帮你。默认提示词是按产品经理的岗位写的，你可以改成自己职业的，比如销售、律师、研究员。"
 
 #: src/session/components/note-input/meeting-chat-highlights.tsx
 msgid "Meeting chat"
@@ -4782,6 +4810,7 @@ msgstr "更多"
 #: src/imports/screen.tsx
 #: src/session-sharing/delivery-panel.tsx
 #: src/settings/crm/index.tsx
+#: src/tour/steps.ts
 msgid "More options"
 msgstr "更多选项"
 
@@ -4861,6 +4890,10 @@ msgstr "Aplo 运行期间，新会议会自动导入。"
 msgid "New Note"
 msgstr "新建笔记"
 
+#: src/tour/steps.ts
+msgid "New note & past meetings"
+msgstr "新建与查找笔记"
+
 #. placeholder {0}: accessConfirmation?.label
 #: src/folders/folder-editor.tsx
 msgid "New notes in this folder will be shared with {0} once their summary is ready. Notes already in the folder are not changed."
@@ -4888,6 +4921,7 @@ msgstr "最新"
 
 #: src/onboarding/transcription.tsx
 #: src/onboarding/trial.tsx
+#: src/tour/overlay.tsx
 msgid "Next"
 msgstr "下一步"
 
@@ -5771,6 +5805,10 @@ msgstr "阻止所选应用触发会议检测。"
 msgid "Preview"
 msgstr "预览"
 
+#: src/tour/overlay.tsx
+msgid "Previous"
+msgstr "上一步"
+
 #: src/session/components/note-input/search/bar.tsx
 msgid "Previous match"
 msgstr "上一个匹配项"
@@ -5827,6 +5865,10 @@ msgstr "Pro 试用"
 #: src/onboarding/account/after-login.tsx
 msgid "Pro trial started"
 msgstr "Pro 试用已开始"
+
+#: src/settings/general/app-settings.tsx
+msgid "Product tour"
+msgstr "功能导览"
 
 #: src/settings/appearance/app-icon.tsx
 msgid "Production"
@@ -6618,6 +6660,10 @@ msgstr "查看全部文件夹"
 msgid "See all templates"
 msgstr "查看全部模板"
 
+#: src/settings/general/app-settings.tsx
+msgid "See where recording, transcripts, Ask anything, and Meeting advisor live."
+msgstr "带你认识录制、逐字稿、随便问和会中参谋在哪里。"
+
 #: src/settings/ai/shared/model-combobox.tsx
 msgid "Select \"{trimmedQuery}\""
 msgstr "选择“{trimmedQuery}”"
@@ -7196,6 +7242,10 @@ msgstr "跳过"
 msgid "Skip for now"
 msgstr "暂时跳过"
 
+#: src/tour/overlay.tsx
+msgid "Skip tour"
+msgstr "跳过导览"
+
 #: src/onboarding/index.tsx
 msgid "Skipped"
 msgstr "已跳过"
@@ -7286,6 +7336,10 @@ msgstr "闪光"
 msgid "Speak into the focused text field in your apps. Your transcript appears when you finish."
 msgstr "对着应用中当前聚焦的文本框说话。结束后会显示逐字稿。"
 
+#: src/tour/steps.ts
+msgid "Spoken words appear here in real time while recording. Once you switch to this tab, right-click it to copy, resume listening, or re-transcribe."
+msgstr "录音的文字会实时出现在这里；切到这个标签后，右键可以复制、继续录音或重新转写。"
+
 #: src/settings/general/storage/legacy-cleanup.tsx
 msgid "SQLite migration verification is incomplete"
 msgstr "SQLite 迁移验证未完成"
@@ -7293,6 +7347,14 @@ msgstr "SQLite 迁移验证未完成"
 #: src/settings/automations/workflow-builder.tsx
 msgid "Stack another destination. Steps run top to bottom."
 msgstr "叠加另一个目标。步骤按从上到下的顺序执行。"
+
+#: src/tour/steps.ts
+msgid "Start & stop recording"
+msgstr "录制与停止"
+
+#: src/tour/steps.ts
+msgid "Start a new note here, or search and browse your past meetings."
+msgstr "在这里新建笔记，也可以查找以前的会议。"
 
 #: src/session/components/note-input/enhanced/config-error.tsx
 #~ msgid "Start a Pro trial or add your own LLM API key to generate a summary from this transcript."
@@ -7769,6 +7831,10 @@ msgstr "所请求的纪要不属于目标会议。"
 msgid "The server returned an invalid key identity."
 msgstr "服务器返回了无效的密钥身份。"
 
+#: src/tour/steps.ts
+msgid "The sidebar is collapsed right now. Click here to open it, start a new note, or find past meetings."
+msgstr "侧边栏现在是收起的，点这里展开后可以新建笔记、查找以前的会议。"
+
 #: src/cloud-api/client.ts
 msgid "The signed-in account changed during the request."
 msgstr "请求期间登录的账号发生了变化。"
@@ -8094,6 +8160,10 @@ msgstr "将已分配的后续事项转为 Linear 工单草稿。"
 #: src/calendar/components/apple/permission.tsx
 msgid "Turn on Aplo in System Settings → Privacy & Security → Calendars, then return here."
 msgstr "在「系统设置 → 隐私与安全性 → 日历」中开启 Aplo，然后回到这里。"
+
+#: src/tour/steps.ts
+msgid "Type key points here during a meeting. Your notes save automatically, and on a blank note you can start from a template."
+msgstr "开会时在这里打字记要点，内容会自动保存；空白笔记也可以直接套用模板。"
 
 #: src/settings/appearance/app-icon.tsx
 msgid "Typewriter Key"

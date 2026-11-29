@@ -80,6 +80,7 @@ function SidebarTimelineChrome({
           <LeftSurfaceChromeButton
             ariaLabel={sidebarExpanded ? t`Hide sidebar` : t`Show sidebar`}
             badge={collapsedBadge}
+            dataTour="sidebar-toggle"
             onClick={onToggleSidebar}
           >
             {sidebarExpanded ? (
@@ -109,7 +110,11 @@ export function SidebarNoteActions({
       <LeftSurfaceChromeButton ariaLabel="Search" onClick={onSearch}>
         <MagnifyingGlass size={15} />
       </LeftSurfaceChromeButton>
-      <LeftSurfaceChromeButton ariaLabel="New note" onClick={onNewNote}>
+      <LeftSurfaceChromeButton
+        ariaLabel="New note"
+        dataTour="sidebar"
+        onClick={onNewNote}
+      >
         <NotePencil size={15} />
       </LeftSurfaceChromeButton>
       <SidebarNoteFilterMenu />
@@ -121,12 +126,14 @@ export function LeftSurfaceChromeButton({
   ariaLabel,
   badge = null,
   children,
+  dataTour,
   disabled = false,
   onClick,
 }: {
   ariaLabel: string;
   badge?: "upcomingMeeting" | null;
   children: ReactNode;
+  dataTour?: string;
   disabled?: boolean;
   onClick: () => void;
 }) {
@@ -135,6 +142,7 @@ export function LeftSurfaceChromeButton({
       type="button"
       aria-label={ariaLabel}
       data-tauri-drag-region="false"
+      data-tour={dataTour}
       disabled={disabled}
       className={cn([
         "pointer-events-auto relative flex size-7 items-center justify-center rounded-full",

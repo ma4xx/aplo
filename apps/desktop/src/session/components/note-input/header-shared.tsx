@@ -32,6 +32,7 @@ export function IconHeaderView({
   title,
   size = "tray",
   className,
+  dataTour,
 }: {
   isActive: boolean;
   label: string;
@@ -44,11 +45,13 @@ export function IconHeaderView({
   title?: string;
   size?: "tray" | "standalone";
   className?: string;
+  dataTour?: string;
 }) {
   return (
     <button
       data-main-area-window-drag-region
       data-tauri-drag-region="false"
+      data-tour={dataTour}
       type="button"
       aria-label={label}
       aria-current={isActive ? "page" : undefined}

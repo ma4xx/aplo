@@ -29,6 +29,7 @@ export function ChatCTA({
     <button
       type="button"
       data-chat-cta-trigger
+      data-tour={isChatOpen ? undefined : "ask"}
       aria-hidden={isChatOpen}
       inert={isChatOpen}
       aria-label={ariaLabel ?? t`Ask Aplo anything`}

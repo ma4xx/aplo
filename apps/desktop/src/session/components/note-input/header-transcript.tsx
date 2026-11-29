@@ -98,6 +98,7 @@ function HeaderViewTranscriptButton({
       isActive={isActive}
       label={t`Transcript`}
       hoverLabel={undefined}
+      dataTour="transcript"
       icon={
         live ? (
           <HeaderViewTranscriptLiveIcon live={live} />

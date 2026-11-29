@@ -179,6 +179,7 @@ export function OverflowButton({
           <Button
             size="icon"
             variant="ghost"
+            data-tour="more"
             data-tauri-drag-region="false"
             aria-label={t`More`}
             className="text-muted-foreground hover:bg-accent hover:text-foreground rounded-full [&_svg]:size-4"

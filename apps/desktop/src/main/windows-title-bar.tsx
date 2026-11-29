@@ -99,6 +99,7 @@ export function WindowsTitleBar({
           <LeftSurfaceChromeButton
             ariaLabel={leftsidebar.expanded ? t`Hide sidebar` : t`Show sidebar`}
             badge={showUpcomingMeetingBadge ? "upcomingMeeting" : null}
+            dataTour="sidebar-toggle"
             onClick={leftsidebar.toggleExpanded}
           >
             {leftsidebar.expanded ? (

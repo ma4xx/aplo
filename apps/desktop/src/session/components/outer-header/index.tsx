@@ -346,6 +346,7 @@ function HeaderMeetingAction({
             type="button"
             size="sm"
             variant="outline"
+            data-tour="record"
             data-tauri-drag-region="false"
             aria-label={action.label}
             title={action.title}

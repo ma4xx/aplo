@@ -39,3 +39,18 @@
 
 - 上面这套状态是成套设计的，同一个状态会在 3 到 6 个地方同时变化。**不要挪动已有的按钮或指示**，只做增补，或者修缺陷。
 - 新增的入口必须调用同一个开始和停止函数（`useStartListening`、`listener.stop`），这样其他位置的状态会自动跟着变。
+
+## 功能导览的锚点
+
+功能导览（`apps/desktop/src/tour/`）通过 `data-tour` 属性定位界面元素；**改动这些位置时要保留属性**，不要删除或重命名。
+
+| `data-tour` | 对应步骤 | 所在文件与元素 |
+|---|---|---|
+| `record` | 1. 录制/停止按钮 | `apps/desktop/src/session/components/outer-header/index.tsx`（`HeaderMeetingAction` 里的主 `<Button>`） |
+| `memo` | 2. 笔记编辑区 | `apps/desktop/src/session/components/note-input/raw.tsx`（`RawEditor` 包裹 `<NoteEditor>` 的容器 `<div>`） |
+| `transcript` | 3. 逐字稿标签 | `apps/desktop/src/session/components/note-input/header-transcript.tsx`（`HeaderViewTranscriptButton` 传给 `IconHeaderView` 的 `<button>`） |
+| `ask` | 4. 底部“随便问”输入条 | `apps/desktop/src/shared/chat-cta.tsx`（未展开时的 `<button data-chat-cta-trigger>`）与 `apps/desktop/src/chat/components/input/index.tsx`（展开时的输入条容器 `<div data-chat-input-surface>`） |
+| `more` | 5. 右上角“⋯”更多按钮 | `apps/desktop/src/session/components/outer-header/overflow/index.tsx`（`OverflowButton` 的触发 `<Button>`） |
+| `sidebar` | 6. 左侧栏“新建笔记”按钮 | `apps/desktop/src/main/sidebar-timeline-chrome.tsx`（`SidebarNoteActions` 里的 `"New note"` 按钮） |
+| `sidebar-toggle` | 6. 侧栏收起时的展开按钮 | `apps/desktop/src/main/sidebar-timeline-chrome.tsx` 与 `apps/desktop/src/main/windows-title-bar.tsx`（侧栏切换按钮） |
+| `advisor` | 7. 设置 → 会中参谋提示词框 | `apps/desktop/src/settings/advisor/index.tsx`（`SettingsAdvisor` 里的 `<Textarea>`） |

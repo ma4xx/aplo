@@ -61,6 +61,7 @@ export function SettingsAdvisor() {
           </Trans>
         </p>
         <Textarea
+          data-tour="advisor"
           aria-label={t`Advisor instructions`}
           value={draft}
           rows={16}

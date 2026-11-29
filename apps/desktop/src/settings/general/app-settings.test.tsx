@@ -5,6 +5,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -15,6 +16,7 @@ vi.mock("~/shared/features", async (importOriginal) => ({
 
 const mocks = vi.hoisted(() => ({
   platform: vi.fn(() => "macos"),
+  openNewNote: vi.fn(),
 }));
 
 vi.mock("@tauri-apps/plugin-os", () => ({
@@ -25,13 +27,19 @@ vi.mock("@tauri-apps/api/app", () => ({
   getVersion: vi.fn().mockResolvedValue("1.4.31"),
 }));
 
+vi.mock("~/shared/useNewNote", () => ({
+  useNewNote: () => mocks.openNewNote,
+}));
+
 import { AppSettingsView } from "./app-settings";
 
 import {
   resetOnboardingProgress,
   useOnboardingProgress,
 } from "~/onboarding/progress";
+import { listenerStore } from "~/store/zustand/listener/instance";
 import { useTabs } from "~/store/zustand/tabs";
+import { clearTourDone, useProductTour } from "~/tour/store";
 
 function setting(value = true) {
   return {
@@ -61,11 +69,17 @@ function renderAppSettings({
 }
 
 describe("AppSettingsView", () => {
+  const initialLive = listenerStore.getState().live;
+
   afterEach(() => {
     cleanup();
     resetOnboardingProgress();
+    clearTourDone();
+    useProductTour.getState().reset();
+    listenerStore.setState({ live: { ...initialLive, status: "inactive" } });
     useTabs.setState({ tabs: [], currentTab: null });
     mocks.platform.mockReturnValue("macos");
+    mocks.openNewNote.mockClear();
   });
 
   it("reopens the installed version's release notes after closing them", async () => {
@@ -124,7 +138,11 @@ describe("AppSettingsView", () => {
       ),
     ).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: "Run again" }));
+    const welcomeRow = screen
+      .getByText("Welcome tour")
+      .closest("div")?.parentElement;
+    expect(welcomeRow).toBeTruthy();
+    fireEvent.click(within(welcomeRow!).getByRole("button", { name: "Run again" }));
 
     expect(useOnboardingProgress.getState()).toMatchObject({
       currentStep: null,
@@ -136,5 +154,68 @@ describe("AppSettingsView", () => {
       type: "onboarding",
     });
     openNewSpy.mockRestore();
+  });
+
+  it("opens a new blank note and starts the product tour when not on a note tab", () => {
+    useTabs.setState({
+      tabs: [],
+      currentTab: {
+        type: "settings",
+        active: true,
+        pinned: false,
+        slotId: "settings-1",
+        state: { tab: "app" },
+      },
+    });
+    renderAppSettings();
+
+    expect(screen.getByText("Product tour")).toBeTruthy();
+    expect(
+      screen.getByText(
+        "See where recording, transcripts, Ask anything, and Meeting advisor live.",
+      ),
+    ).toBeTruthy();
+
+    const tourRow = screen
+      .getByText("Product tour")
+      .closest("div")?.parentElement;
+    expect(tourRow).toBeTruthy();
+    fireEvent.click(within(tourRow!).getByRole("button", { name: "Run again" }));
+
+    expect(mocks.openNewNote).toHaveBeenCalledTimes(1);
+    expect(useProductTour.getState()).toMatchObject({
+      active: true,
+      stepIndex: 0,
+    });
+  });
+
+  it("starts the product tour on the current note without creating a new note or changing recording state", () => {
+    useTabs.setState({
+      tabs: [],
+      currentTab: {
+        type: "sessions",
+        id: "session-42",
+        active: true,
+        pinned: false,
+        slotId: "session-slot",
+        state: { view: null, autoStart: null, scheduledAutoStart: null },
+      },
+    });
+    listenerStore.setState({
+      live: { ...initialLive, status: "active", sessionId: "session-42" },
+    });
+    renderAppSettings();
+
+    const tourRow = screen
+      .getByText("Product tour")
+      .closest("div")?.parentElement;
+    fireEvent.click(within(tourRow!).getByRole("button", { name: "Run again" }));
+
+    expect(mocks.openNewNote).not.toHaveBeenCalled();
+    expect(useProductTour.getState()).toMatchObject({
+      active: true,
+      stepIndex: 0,
+    });
+    expect(listenerStore.getState().live.status).toBe("active");
   });
 });
