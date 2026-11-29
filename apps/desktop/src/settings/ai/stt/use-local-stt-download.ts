@@ -27,6 +27,23 @@ export const RECOMMENDED_LOCAL_STT_PROVIDER = "soniqo" as const;
 export const RECOMMENDED_LOCAL_STT_MODEL = "soniqo-qwen3-small" as const;
 export const QWEN3_SMALL_SIZE_BYTES = 708_236_945;
 
+export function isMacOs15OrNewer(
+  currentPlatform: string,
+  currentVersion: string,
+): boolean {
+  if (currentPlatform !== "macos") {
+    return false;
+  }
+
+  const match = /^(\d+)/.exec(currentVersion.trim());
+  if (!match) {
+    return false;
+  }
+
+  const major = Number(match[1]);
+  return Number.isFinite(major) && major >= 15;
+}
+
 const DOWNLOAD_PROGRESS_GRACE_MS = 10_000;
 
 export type StartLocalSttDownloadOptions = {

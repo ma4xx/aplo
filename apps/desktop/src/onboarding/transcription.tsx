@@ -8,6 +8,7 @@ import { OnboardingButton } from "./shared";
 
 import { formatModelSize, displayModelLabel } from "~/settings/ai/stt/shared";
 import {
+  isMacOs15OrNewer,
   QWEN3_SMALL_SIZE_BYTES,
   RECOMMENDED_LOCAL_STT_MODEL,
   RECOMMENDED_LOCAL_STT_PROVIDER,
@@ -19,22 +20,7 @@ import { useConfigValues } from "~/shared/config";
 import { isConfiguredSttModel } from "~/stt/capabilities";
 import { localSttQueries } from "~/stt/useLocalSttModel";
 
-export function isMacOs15OrNewer(
-  currentPlatform: string,
-  currentVersion: string,
-): boolean {
-  if (currentPlatform !== "macos") {
-    return false;
-  }
-
-  const match = /^(\d+)/.exec(currentVersion.trim());
-  if (!match) {
-    return false;
-  }
-
-  const major = Number(match[1]);
-  return Number.isFinite(major) && major >= 15;
-}
+export { isMacOs15OrNewer };
 
 function getSafeOsVersion(): string {
   try {

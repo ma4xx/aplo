@@ -1345,6 +1345,7 @@ msgstr "可查看"
 #: src/resource-sharing/library.tsx
 #: src/session-sharing/comments.tsx
 #: src/settings/ai/llm/subscriptions/connect.tsx
+#: src/settings/ai/stt/local-stt-card.tsx
 #: src/settings/ai/stt/select.tsx
 #: src/settings/crm/index.tsx
 #: src/settings/dictionary/index.tsx
@@ -2149,6 +2150,7 @@ msgid "Continue"
 msgstr "继续"
 
 #: src/onboarding/transcription.tsx
+#: src/settings/ai/stt/local-stt-card.tsx
 #: src/settings/ai/stt/select.tsx
 msgid "Continue download"
 msgstr "继续下载"
@@ -2957,6 +2959,7 @@ msgid "Done"
 msgstr "完成"
 
 #: src/onboarding/transcription.tsx
+#: src/settings/ai/stt/local-stt-card.tsx
 #: src/settings/ai/stt/select.tsx
 #: src/sidebar/toast/registry.tsx
 msgid "Download"
@@ -2971,6 +2974,7 @@ msgid "Download Ollama"
 msgstr "下载 Ollama"
 
 #: src/onboarding/transcription.tsx
+#: src/settings/ai/stt/local-stt-card.tsx
 #: src/settings/ai/stt/select.tsx
 msgid "Download paused"
 msgstr "下载已中断"
@@ -2990,6 +2994,10 @@ msgstr "下载 Unsloth"
 #: src/onboarding/transcription.tsx
 msgid "Download will continue in the background while you go through the next steps."
 msgstr "下载会在后台继续，你可以先进行后面的步骤。"
+
+#: src/settings/ai/stt/local-stt-card.tsx
+msgid "Downloaded"
+msgstr "已下载"
 
 #: src/settings/ai/stt/download-progress.ts
 msgid "Downloaded {downloaded} / {total}"
@@ -3937,6 +3945,10 @@ msgstr "{totalSeconds} 秒后"
 msgid "in {weeks} weeks"
 msgstr "{weeks} 周后"
 
+#: src/settings/ai/stt/local-stt-card.tsx
+msgid "In use"
+msgstr "使用中"
+
 #: src/session/components/outer-header/overflow/export-modal.tsx
 #: src/settings/automations/markdown-export-options.tsx
 msgid "Include"
@@ -4290,6 +4302,7 @@ msgstr "正在聆听… 请说一句话。"
 msgid "Little steps worth keeping. Collect them at your own pace."
 msgstr "值得珍藏的小小一步，按你的节奏慢慢收集。"
 
+#: src/settings/ai/stt/local-stt-card.tsx
 #: src/settings/ai/stt/select.tsx
 msgid "Live"
 msgstr "实时"
@@ -5268,6 +5281,10 @@ msgstr "本机模型"
 msgid "On-device models can take a few minutes to warm up before text appears."
 msgstr "本地模型可能需要几分钟预热，文字才会出现。"
 
+#: src/settings/ai/stt/local-stt-card.tsx
+msgid "On-device transcription"
+msgstr "本机中文转写"
+
 #: src/onboarding/transcription.tsx
 msgid "On-device transcription with Qwen3 ASR 0.6B is not available on this device. You can use a cloud transcription service and configure it in Settings later."
 msgstr "当前设备不支持本机模型 Qwen3 ASR 0.6B。你可以先跳过，之后在设置里配置云转写服务。"
@@ -5711,6 +5728,7 @@ msgstr "提前 5 分钟提醒，帮你为日程做准备。"
 
 #: src/onboarding/transcription.tsx
 #: src/onboarding/trial.tsx
+#: src/settings/ai/stt/local-stt-card.tsx
 #: src/settings/ai/stt/select.tsx
 msgid "Preparing download…"
 msgstr "正在准备下载…"
@@ -6379,6 +6397,10 @@ msgstr "在录音结束后运行，而不是在会议期间。"
 msgid "Runs locally on your Mac with live sentence-by-sentence transcription and no API key required."
 msgstr "在 Mac 本机运行，会中实时分句出字，无需填写任何 Key。"
 
+#: src/settings/ai/stt/local-stt-card.tsx
+msgid "Runs on this Mac. No API key needed, and audio never leaves your computer."
+msgstr "在这台 Mac 上识别，不需要 Key，也不上传音频。"
+
 #: src/automations/starters.tsx
 msgid "Runs once the AI summary for the meeting is ready."
 msgstr "会议的 AI 纪要生成后运行。"
@@ -6725,6 +6747,10 @@ msgstr "将 {providerName} 设为当前服务商？"
 #: src/settings/ai/shared/provider-selection-prompt.ts
 msgid "Set as current"
 msgstr "设为当前"
+
+#: src/settings/ai/stt/local-stt-card.tsx
+msgid "Set as current model"
+msgstr "设为当前模型"
 
 #: src/templates/auto-form.tsx
 #: src/templates/details.tsx
