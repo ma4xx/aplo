@@ -71,6 +71,16 @@ The compiled catalogs `apps/desktop/src/i18n/locales/*/messages.ts` are tracked 
 - `tauri build` only ad-hoc signs the app, and macOS ties every permission grant (microphone, system audio, accessibility, calendar) to the exact bytes of one build. So after every `tauri build`, run `scripts/sign-aplo-local.sh <path to Aplo.app>` on the build machine. It re-signs with the self-signed certificate "Aplo Local Signing", which lives in a dedicated keychain in `~/.aplo-signing/` on the Mac mini (never in the repo). Two different builds then share one designated requirement (`identifier "com.ma4xx.aplo" and certificate root = H"ba04156b…"`), so grants survive rebuilds. If that certificate is ever lost, a new one has a different hash and everyone has to grant permissions once more. It does not make Gatekeeper trust the app on other Macs.
 - Releases also end with `Error A public key has been found, but no private key` and exit code 1: the self-update bundle cannot be signed, and the update feature is off. `Aplo.app` itself is fine.
 
+## Versioning
+
+The app version (`apps/desktop/package.json` and `apps/desktop/src-tauri/Cargo.toml` `[package] version`, plus the `desktop` entry in `Cargo.lock`; keep the three equal) is how Max tells one build from another in Settings → General, so it must change whenever a build is handed to him.
+
+- New user-visible feature: raise the middle number (0.2.0 → 0.3.0).
+- Fixes and polish only: raise the last number (0.2.0 → 0.2.1).
+- Every package handed to Max (`~/Projects/Aplo-new.tar.gz`) gets a new version. Never ship two different builds under one version. Bump in the commit that precedes the build, and say the version in the report to Max.
+- Do not bump for commits that are not built and handed over. Breaking changes to stored data or the identifier need a migration first (see Known facts) and a middle-number bump.
+- Record the version, the date and the commit hash of each handed-over build in `~/Projects/briefs/STATUS.md`.
+
 ## Merging upstream changes
 
 The Chinese interface touches many existing files (translation markers around strings), so a newer Anarlog release will conflict in many places and there is no shared git history. Diff upstream by hand and port what is wanted. Source snapshot: Anarlog 1.4.34 line, 2026-11-05.
