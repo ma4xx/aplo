@@ -75,10 +75,10 @@ The compiled catalogs `apps/desktop/src/i18n/locales/*/messages.ts` are tracked 
 
 The app version (`apps/desktop/package.json` and `apps/desktop/src-tauri/Cargo.toml` `[package] version`, plus the `desktop` entry in `Cargo.lock`; keep the three equal) is how Max tells one build from another in Settings → General, so it must change whenever a build is handed to him.
 
-- New user-visible feature: raise the middle number (0.2.0 → 0.3.0).
-- Fixes and polish only: raise the last number (0.2.0 → 0.2.1).
-- Every package handed to Max (`~/Projects/Aplo-new.tar.gz`) gets a new version. Never ship two different builds under one version. Bump in the commit that precedes the build, and say the version in the report to Max.
-- Do not bump for commits that are not built and handed over. Breaking changes to stored data or the identifier need a migration first (see Known facts) and a middle-number bump.
+- Aplo is in its early stage: stay on `0.1.x`. Every package handed to Max (`~/Projects/Aplo-new.tar.gz`) raises the last number by one (0.1.2 → 0.1.3), whether it holds features or fixes. Never ship two different builds under one version.
+- The middle number moves only when Max says a milestone has been reached (for example the first public release). Do not raise it on your own because a feature was added. 0.2.0 and 0.2.1 were test builds that only ran on Max's MacBook; the line returned to 0.1.x on 2026-11-29 at Max's request.
+- Bump in the commit that precedes the build, and say the version in the report to Max.
+- Do not bump for commits that are not built and handed over. Breaking changes to stored data or the identifier need a migration first (see Known facts).
 - Record the version, the date and the commit hash of each handed-over build in `~/Projects/briefs/STATUS.md`.
 
 ## Merging upstream changes
