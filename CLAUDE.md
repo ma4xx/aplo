@@ -81,6 +81,16 @@ The app version (`apps/desktop/package.json` and `apps/desktop/src-tauri/Cargo.t
 - Do not bump for commits that are not built and handed over. Breaking changes to stored data or the identifier need a migration first (see Known facts).
 - Record the version, the date and the commit hash of each handed-over build in `~/Projects/briefs/STATUS.md`.
 
+## Before handing over UI changes
+
+The Mac mini has no microphone and nobody can look at the real window there, so a unit test that passes proves little about timing and entry paths. Three bugs reached Max's MacBook that way (the onboarding test recording failing on the first click, the product tour showing 2 of 7 steps, the tour closing itself after 4 seconds). Each had the same shape: the tests built the screen in one go and never waited. For any change that adds or touches a timer, an observer, an effect, a tour, a wizard or anything that renders asynchronously, all of these are required, in the brief to the worker and again in review:
+
+1. **Every timer has an exit.** Each `setTimeout`, `setInterval`, `MutationObserver` or listener created in an effect must be cleared on every way out of that effect: success, failure and cleanup. A timeout that guards the "waiting" phase must be cancelled the moment the wait succeeds. In review, `grep -n "setTimeout\|setInterval\|MutationObserver" ` over the diff and follow each one to its `clear`/`disconnect`.
+2. **Idle test.** After the feature has started, advance fake timers by a minute with no user action and assert it is still there. A feature that should stay until the user acts must never end on its own.
+3. **Late-render test.** Mount the parts of the screen in stages (shell first, content some hundreds of milliseconds later) instead of all at once, and assert the feature still gets all its parts. Never let a "not found yet" check permanently drop something.
+4. **Every entry path.** Test and describe each way in: first run versus run again from Settings, a new user versus an old user who already has the model downloaded and the settings stored, and each window form (tab versus standalone window). Max is an old user who enters from Settings; do not only follow the new-user path.
+5. **Say what was not seen.** The report to Max lists what could only be checked by tests and what he needs to look at on the real screen, and names the failure modes already ruled out.
+
 ## Merging upstream changes
 
 The Chinese interface touches many existing files (translation markers around strings), so a newer Anarlog release will conflict in many places and there is no shared git history. Diff upstream by hand and port what is wanted. Source snapshot: Anarlog 1.4.34 line, 2026-11-05.
