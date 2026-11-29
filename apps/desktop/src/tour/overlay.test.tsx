@@ -98,6 +98,7 @@ describe("TourOverlay", () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     cleanup();
     document.querySelectorAll("[data-tour]").forEach((el) => el.remove());
     clearTourDone();
@@ -486,5 +487,285 @@ describe("TourOverlay", () => {
       expect(screen.getByText("Jot down memos")).toBeTruthy();
     });
     expect(document.querySelector("[data-tour-progress]")?.textContent).toBe("2/7");
+  });
+
+  it("stays open for 60s after delayed note anchors mount instead of closing on waitTimeoutMs", async () => {
+    vi.useFakeTimers();
+    mountAnchor("sidebar", { top: 12, left: 84, width: 28, height: 28 });
+
+    renderTour({ waitTimeoutMs: 4000, navWaitTimeoutMs: 2500 });
+
+    act(() => {
+      useProductTour.getState().start();
+    });
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(300);
+    });
+    expect(useProductTour.getState().active).toBe(true);
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    act(() => {
+      mountAnchor("record", { top: 12, left: 1040, width: 90, height: 32 });
+      mountAnchor("memo", { top: 80, left: 260, width: 600, height: 300 });
+      mountAnchor("ask", { top: 730, left: 320, width: 520, height: 40 });
+      mountAnchor("more", { top: 12, left: 1140, width: 32, height: 32 });
+    });
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(100);
+    });
+
+    expect(useProductTour.getState().active).toBe(true);
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    expect(screen.getByText("Start & stop recording")).toBeTruthy();
+    expect(document.querySelector("[data-tour-progress]")?.textContent).toBe("1/7");
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(60_000);
+    });
+
+    expect(useProductTour.getState().active).toBe(true);
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    expect(screen.getByText("Start & stop recording")).toBeTruthy();
+    expect(document.querySelector("[data-tour-progress]")?.textContent).toBe("1/7");
+  });
+
+  it("stays open for 60s when all anchors are already present at start", async () => {
+    vi.useFakeTimers();
+    mountAnchor("record", { top: 12, left: 1040, width: 90, height: 32 });
+    mountAnchor("memo", { top: 80, left: 260, width: 600, height: 300 });
+    mountAnchor("transcript", { top: 12, left: 320, width: 84, height: 28 });
+    mountAnchor("ask", { top: 730, left: 320, width: 520, height: 40 });
+    mountAnchor("more", { top: 12, left: 1140, width: 32, height: 32 });
+    mountAnchor("sidebar", { top: 12, left: 84, width: 28, height: 28 });
+
+    renderTour({ waitTimeoutMs: 4000, navWaitTimeoutMs: 2500 });
+
+    act(() => {
+      useProductTour.getState().start();
+    });
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    expect(useProductTour.getState().active).toBe(true);
+    expect(screen.getByText("Start & stop recording")).toBeTruthy();
+    expect(document.querySelector("[data-tour-progress]")?.textContent).toBe("1/7");
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(60_000);
+    });
+
+    expect(useProductTour.getState().active).toBe(true);
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    expect(screen.getByText("Start & stop recording")).toBeTruthy();
+    expect(document.querySelector("[data-tour-progress]")?.textContent).toBe("1/7");
+  });
+
+  it("stays open for 60s when triggered from settings and switched to sessions with delayed anchors, then finishes on step 7", async () => {
+    vi.useFakeTimers();
+    useTabs.setState({
+      tabs: [],
+      currentTab: {
+        type: "settings",
+        active: true,
+        pinned: false,
+        slotId: "settings-1",
+        state: { tab: "app" },
+      },
+    });
+    mountAnchor("sidebar", { top: 12, left: 84, width: 28, height: 28 });
+
+    const openNew = vi.fn((tab) => {
+      if (tab.type === "settings" && tab.state?.tab === "advisor") {
+        useTabs.setState({
+          tabs: [],
+          currentTab: {
+            type: "settings",
+            active: true,
+            pinned: false,
+            slotId: "settings-2",
+            state: { tab: "advisor" },
+          },
+        });
+        mountAnchor("advisor", { top: 220, left: 300, width: 560, height: 240 });
+      }
+    });
+
+    renderTour({ openNew, waitTimeoutMs: 4000, navWaitTimeoutMs: 2500 });
+
+    // Trigger start while still on settings tab (simulating async openNewNote() + startProductTour()).
+    act(() => {
+      useProductTour.getState().start();
+    });
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(200);
+    });
+
+    // Switch tab to sessions and mount anchors 100ms later.
+    act(() => {
+      useTabs.setState({
+        tabs: [],
+        currentTab: {
+          type: "sessions",
+          id: "session-from-settings",
+          active: true,
+          pinned: false,
+          slotId: "session-slot",
+          state: { view: null, autoStart: null, scheduledAutoStart: null },
+        },
+      });
+    });
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(100);
+    });
+
+    act(() => {
+      mountAnchor("record", { top: 12, left: 1040, width: 90, height: 32 });
+      mountAnchor("memo", { top: 80, left: 260, width: 600, height: 300 });
+      mountAnchor("ask", { top: 730, left: 320, width: 520, height: 40 });
+      mountAnchor("more", { top: 12, left: 1140, width: 32, height: 32 });
+    });
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(100);
+    });
+
+    expect(useProductTour.getState().active).toBe(true);
+    expect(screen.getByText("Start & stop recording")).toBeTruthy();
+    expect(document.querySelector("[data-tour-progress]")?.textContent).toBe("1/7");
+
+    // Idle for 60s -> must stay active on step 1.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(60_000);
+    });
+
+    expect(useProductTour.getState().active).toBe(true);
+    expect(screen.getByText("Start & stop recording")).toBeTruthy();
+    expect(document.querySelector("[data-tour-progress]")?.textContent).toBe("1/7");
+
+    // Step through to step 7 (advisor) and finish cleanly.
+    for (let step = 0; step < 6; step += 1) {
+      fireEvent.click(screen.getByRole("button", { name: "Next" }));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(300);
+      });
+    }
+
+    expect(openNew).toHaveBeenCalledWith({
+      type: "settings",
+      state: { tab: "advisor" },
+    });
+    expect(screen.getByText("Meeting advisor")).toBeTruthy();
+    expect(document.querySelector("[data-tour-progress]")?.textContent).toBe("7/7");
+
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    expect(useProductTour.getState().active).toBe(false);
+    expect(isTourDone()).toBe(true);
+  });
+
+  it("silently abandons after waitTimeoutMs when starting anchors never appear", async () => {
+    vi.useFakeTimers();
+    mountAnchor("sidebar", { top: 12, left: 84, width: 28, height: 28 });
+
+    renderTour({ waitTimeoutMs: 4000, navWaitTimeoutMs: 2500 });
+
+    act(() => {
+      useProductTour.getState().start();
+    });
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3900);
+    });
+    expect(useProductTour.getState().active).toBe(true);
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(200);
+    });
+    expect(useProductTour.getState().active).toBe(false);
+    expect(isTourDone()).toBe(false);
+  });
+
+  it("closes via Skip tour button and Escape after remaining idle for 60s", async () => {
+    vi.useFakeTimers();
+    mountAnchor("record", { top: 12, left: 1040, width: 90, height: 32 });
+
+    renderTour({ waitTimeoutMs: 4000, navWaitTimeoutMs: 2500 });
+
+    act(() => {
+      useProductTour.getState().start();
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(60_000);
+    });
+    expect(useProductTour.getState().active).toBe(true);
+
+    fireEvent.click(screen.getByRole("button", { name: "Skip tour" }));
+    expect(useProductTour.getState().active).toBe(false);
+    expect(isTourDone()).toBe(true);
+
+    // Start again and close via Escape after idling 60s
+    clearTourDone();
+    act(() => {
+      useProductTour.getState().start();
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(60_000);
+    });
+    expect(useProductTour.getState().active).toBe(true);
+
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(useProductTour.getState().active).toBe(false);
+    expect(isTourDone()).toBe(true);
+  });
+
+  it("falls back to a centered card instead of silently closing when the last step target never appears", async () => {
+    vi.useFakeTimers();
+    mountAnchor("record", { top: 12, left: 1040, width: 90, height: 32 });
+    mountAnchor("memo", { top: 80, left: 260, width: 600, height: 300 });
+    mountAnchor("transcript", { top: 12, left: 320, width: 84, height: 28 });
+    mountAnchor("ask", { top: 730, left: 320, width: 520, height: 40 });
+    mountAnchor("more", { top: 12, left: 1140, width: 32, height: 32 });
+    mountAnchor("sidebar", { top: 12, left: 84, width: 28, height: 28 });
+
+    // openNew intentionally does not mount the advisor target.
+    const openNew = vi.fn();
+
+    renderTour({ openNew, waitTimeoutMs: 4000, navWaitTimeoutMs: 2500 });
+
+    act(() => {
+      useProductTour.getState().start();
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    for (let step = 0; step < 6; step += 1) {
+      fireEvent.click(screen.getByRole("button", { name: "Next" }));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(50);
+      });
+    }
+
+    // Wait past navWaitTimeoutMs and then idle 60s.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2600 + 60_000);
+    });
+
+    expect(useProductTour.getState().active).toBe(true);
+    expect(screen.getByText("Meeting advisor")).toBeTruthy();
+    expect(document.querySelector("[data-tour-progress]")?.textContent).toBe("7/7");
+    expect(
+      document.querySelector("[data-tour-overlay]")?.getAttribute("data-tour-centered"),
+    ).toBe("true");
+
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    expect(useProductTour.getState().active).toBe(false);
+    expect(isTourDone()).toBe(true);
   });
 });

@@ -158,25 +158,27 @@ export function TourOverlay({
   const skippedRef = useRef<Set<number>>(skippedIndices);
   skippedRef.current = skippedIndices;
   const confirmedSkippedRef = useRef<Set<number>>(new Set());
+  const hasShownStepRef = useRef(false);
+  const openNewPropRef = useRef(openNewProp);
+  openNewPropRef.current = openNewProp;
+  const leaveOverlayTabPropRef = useRef(leaveOverlayTabProp);
+  leaveOverlayTabPropRef.current = leaveOverlayTabProp;
 
-  const resolveOpenNew = useCallback(
-    (tab: TabInput) => {
-      if (openNewProp) {
-        openNewProp(tab);
-        return;
-      }
-      useTabs.getState?.()?.openNew?.(tab);
-    },
-    [openNewProp],
-  );
+  const resolveOpenNew = useCallback((tab: TabInput) => {
+    if (openNewPropRef.current) {
+      openNewPropRef.current(tab);
+      return;
+    }
+    useTabs.getState?.()?.openNew?.(tab);
+  }, []);
 
   const resolveLeaveOverlayTab = useCallback(() => {
-    if (leaveOverlayTabProp) {
-      leaveOverlayTabProp();
+    if (leaveOverlayTabPropRef.current) {
+      leaveOverlayTabPropRef.current();
       return;
     }
     defaultLeaveOverlayTab();
-  }, [leaveOverlayTabProp]);
+  }, []);
 
   // 1. Auto-start after onboarding once the note page's primary anchor (record) is visible.
   useEffect(() => {
@@ -192,13 +194,34 @@ export function TourOverlay({
     }
 
     let cancelled = false;
+    let settled = false;
+    let observer: MutationObserver | null = null;
+    let intervalId: number | undefined;
+    let timeoutId: number | undefined;
+
+    const stopWaiting = () => {
+      settled = true;
+      observer?.disconnect();
+      observer = null;
+      if (intervalId !== undefined) {
+        window.clearInterval(intervalId);
+        intervalId = undefined;
+      }
+      if (timeoutId !== undefined) {
+        window.clearTimeout(timeoutId);
+        timeoutId = undefined;
+      }
+    };
+
     const tryStart = () => {
-      if (cancelled) return true;
+      if (cancelled || settled) return true;
       if (!canAutoStartProductTour()) {
+        stopWaiting();
         clearPendingAutoStart();
         return true;
       }
       if (isNoteReadyForTour(steps, getViewport())) {
+        stopWaiting();
         start(0);
         return true;
       }
@@ -209,12 +232,10 @@ export function TourOverlay({
       return;
     }
 
-    const observer =
+    observer =
       typeof MutationObserver !== "undefined"
         ? new MutationObserver(() => {
-            if (tryStart()) {
-              observer?.disconnect();
-            }
+            tryStart();
           })
         : null;
     observer?.observe(document.body, {
@@ -224,24 +245,21 @@ export function TourOverlay({
       attributeFilter: ["data-tour", "class", "style"],
     });
 
-    const intervalId = window.setInterval(() => {
-      if (tryStart()) {
-        window.clearInterval(intervalId);
-        observer?.disconnect();
-      }
+    intervalId = window.setInterval(() => {
+      tryStart();
     }, POLL_INTERVAL_MS);
 
-    const timeoutId = window.setTimeout(() => {
-      if (!cancelled) {
-        clearPendingAutoStart();
+    timeoutId = window.setTimeout(() => {
+      if (cancelled || settled) {
+        return;
       }
+      stopWaiting();
+      clearPendingAutoStart();
     }, waitTimeoutMs);
 
     return () => {
       cancelled = true;
-      observer?.disconnect();
-      window.clearInterval(intervalId);
-      window.clearTimeout(timeoutId);
+      stopWaiting();
     };
   }, [
     active,
@@ -257,6 +275,7 @@ export function TourOverlay({
   //    note anchor so delayed note rendering does not permanently skip steps.
   useEffect(() => {
     if (!active) {
+      hasShownStepRef.current = false;
       setInitializedSession(false);
       setSkippedIndices(new Set());
       confirmedSkippedRef.current = new Set();
@@ -279,8 +298,27 @@ export function TourOverlay({
     }
 
     let cancelled = false;
+    let settled = false;
+    let observer: MutationObserver | null = null;
+    let intervalId: number | undefined;
+    let timeoutId: number | undefined;
+
+    const stopWaiting = () => {
+      settled = true;
+      observer?.disconnect();
+      observer = null;
+      if (intervalId !== undefined) {
+        window.clearInterval(intervalId);
+        intervalId = undefined;
+      }
+      if (timeoutId !== undefined) {
+        window.clearTimeout(timeoutId);
+        timeoutId = undefined;
+      }
+    };
+
     const initFromDom = () => {
-      if (cancelled) return true;
+      if (cancelled || settled) return true;
       const vp = getViewport();
       const ready = stepAtStart
         ? isStepTargetVisible(stepAtStart, vp)
@@ -288,6 +326,7 @@ export function TourOverlay({
       if (!ready) {
         return false;
       }
+      stopWaiting();
       const initialSkipped = findInitialSkippedIndices(steps, vp);
       setSkippedIndices(initialSkipped);
       confirmedSkippedRef.current = new Set();
@@ -295,7 +334,9 @@ export function TourOverlay({
       if (initialSkipped.has(startStepIndex)) {
         const nextValid = steps.findIndex((_, idx) => !initialSkipped.has(idx));
         if (nextValid === -1) {
-          closeSilently();
+          if (!hasShownStepRef.current) {
+            closeSilently();
+          }
         } else if (nextValid !== startStepIndex) {
           setStepIndex(nextValid);
         }
@@ -307,12 +348,10 @@ export function TourOverlay({
       return;
     }
 
-    const observer =
+    observer =
       typeof MutationObserver !== "undefined"
         ? new MutationObserver(() => {
-            if (initFromDom()) {
-              observer?.disconnect();
-            }
+            initFromDom();
           })
         : null;
     observer?.observe(document.body, {
@@ -322,24 +361,21 @@ export function TourOverlay({
       attributeFilter: ["data-tour", "class", "style"],
     });
 
-    const intervalId = window.setInterval(() => {
-      if (initFromDom()) {
-        window.clearInterval(intervalId);
-        observer?.disconnect();
-      }
+    intervalId = window.setInterval(() => {
+      initFromDom();
     }, POLL_INTERVAL_MS);
 
-    const timeoutId = window.setTimeout(() => {
-      if (!cancelled) {
-        closeSilently();
+    timeoutId = window.setTimeout(() => {
+      if (cancelled || settled || hasShownStepRef.current) {
+        return;
       }
+      stopWaiting();
+      closeSilently();
     }, waitTimeoutMs);
 
     return () => {
       cancelled = true;
-      observer?.disconnect();
-      window.clearInterval(intervalId);
-      window.clearTimeout(timeoutId);
+      stopWaiting();
     };
   }, [active, closeSilently, setStepIndex, steps, waitTimeoutMs]);
 
@@ -406,20 +442,50 @@ export function TourOverlay({
     }
 
     let cancelled = false;
+    let settled = false;
     let observer: MutationObserver | null = null;
     let intervalId: number | undefined;
     let timeoutId: number | undefined;
 
-    const advancePastMissingStep = () => {
-      confirmedSkippedRef.current.add(stepIndex);
+    const stopWaiting = () => {
+      settled = true;
+      observer?.disconnect();
+      observer = null;
+      if (intervalId !== undefined) {
+        window.clearInterval(intervalId);
+        intervalId = undefined;
+      }
+      if (timeoutId !== undefined) {
+        window.clearTimeout(timeoutId);
+        timeoutId = undefined;
+      }
+    };
+
+    const enterCenteredMode = (override: TourStepOverride | null) => {
+      hasShownStepRef.current = true;
+      const vp = getViewport();
+      const missingOverride: TourStepOverride | null =
+        !override?.body && step.missingBody
+          ? { ...override, body: step.missingBody }
+          : override;
+      setStepOverride(missingOverride);
+      setTargetElement(null);
+      setSpotlightRect(null);
+      setViewport(vp);
+      setIsCentered(true);
+      setResolvedStepIndex(stepIndex);
+    };
+
+    const advancePastMissingStep = (override: TourStepOverride | null) => {
       const nextSkipped = new Set(skippedRef.current);
       nextSkipped.add(stepIndex);
-      setSkippedIndices(nextSkipped);
 
       const dir = directionRef.current;
       let candidate = stepIndex + dir;
       while (candidate >= 0 && candidate < steps.length) {
         if (!nextSkipped.has(candidate)) {
+          confirmedSkippedRef.current.add(stepIndex);
+          setSkippedIndices(nextSkipped);
           setStepIndex(candidate);
           return;
         }
@@ -432,6 +498,8 @@ export function TourOverlay({
         let forward = stepIndex + 1;
         while (forward < steps.length) {
           if (!nextSkipped.has(forward)) {
+            confirmedSkippedRef.current.add(stepIndex);
+            setSkippedIndices(nextSkipped);
             directionRef.current = 1;
             setStepIndex(forward);
             return;
@@ -440,21 +508,16 @@ export function TourOverlay({
         }
       }
 
-      closeSilently();
-    };
+      // Once at least one step has been displayed, never let a timer close the
+      // tour silently; show a centered card for this step instead.
+      if (hasShownStepRef.current) {
+        enterCenteredMode(override);
+        return;
+      }
 
-    const enterCenteredMode = (override: TourStepOverride | null) => {
-      const vp = getViewport();
-      const missingOverride: TourStepOverride | null =
-        !override?.body && step.missingBody
-          ? { ...override, body: step.missingBody }
-          : override;
-      setStepOverride(missingOverride);
-      setTargetElement(null);
-      setSpotlightRect(null);
-      setViewport(vp);
-      setIsCentered(true);
-      setResolvedStepIndex(stepIndex);
+      confirmedSkippedRef.current.add(stepIndex);
+      setSkippedIndices(nextSkipped);
+      closeSilently();
     };
 
     const runStep = async () => {
@@ -476,7 +539,7 @@ export function TourOverlay({
       }
 
       const tryResolveElement = (): boolean => {
-        if (cancelled) return true;
+        if (cancelled || settled) return true;
         const vp = getViewport();
         const isVisible = (name: string) =>
           findVisibleTourElement(name, document, vp) !== null;
@@ -493,6 +556,8 @@ export function TourOverlay({
         }
 
         if (el) {
+          stopWaiting();
+          hasShownStepRef.current = true;
           setStepOverride(resolvedOverride);
           setTargetElement(el);
           setIsCentered(false);
@@ -529,11 +594,7 @@ export function TourOverlay({
       observer =
         typeof MutationObserver !== "undefined"
           ? new MutationObserver(() => {
-              if (tryResolveElement()) {
-                observer?.disconnect();
-                if (intervalId !== undefined) window.clearInterval(intervalId);
-                if (timeoutId !== undefined) window.clearTimeout(timeoutId);
-              }
+              tryResolveElement();
             })
           : null;
       observer?.observe(document.body, {
@@ -544,22 +605,18 @@ export function TourOverlay({
       });
 
       intervalId = window.setInterval(() => {
-        if (tryResolveElement()) {
-          observer?.disconnect();
-          if (intervalId !== undefined) window.clearInterval(intervalId);
-          if (timeoutId !== undefined) window.clearTimeout(timeoutId);
-        }
+        tryResolveElement();
       }, POLL_INTERVAL_MS);
 
       timeoutId = window.setTimeout(() => {
-        if (!cancelled) {
-          observer?.disconnect();
-          if (intervalId !== undefined) window.clearInterval(intervalId);
-          if (step.centerIfMissing) {
-            enterCenteredMode(override);
-          } else {
-            advancePastMissingStep();
-          }
+        if (cancelled || settled) {
+          return;
+        }
+        stopWaiting();
+        if (step.centerIfMissing) {
+          enterCenteredMode(override);
+        } else {
+          advancePastMissingStep(override);
         }
       }, stepTimeoutMs);
     };
@@ -568,9 +625,7 @@ export function TourOverlay({
 
     return () => {
       cancelled = true;
-      observer?.disconnect();
-      if (intervalId !== undefined) window.clearInterval(intervalId);
-      if (timeoutId !== undefined) window.clearTimeout(timeoutId);
+      stopWaiting();
     };
   }, [
     active,
