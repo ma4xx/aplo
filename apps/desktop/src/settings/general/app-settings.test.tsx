@@ -102,4 +102,24 @@ describe("AppSettingsView", () => {
       screen.queryByRole("switch", { name: "Automatically install updates" }),
     ).toBeNull();
   });
+
+  it("opens the onboarding tab when Run again is clicked", () => {
+    const openNewSpy = vi.spyOn(useTabs.getState(), "openNew");
+    renderAppSettings();
+
+    expect(screen.getByText("Welcome tour")).toBeTruthy();
+    expect(
+      screen.getByText(
+        "Walk through permissions, transcription, a test recording and AI assistant setup again.",
+      ),
+    ).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Run again" }));
+
+    expect(openNewSpy).toHaveBeenCalledWith({ type: "onboarding" });
+    expect(useTabs.getState().currentTab).toMatchObject({
+      type: "onboarding",
+    });
+    openNewSpy.mockRestore();
+  });
 });

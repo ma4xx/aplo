@@ -2938,6 +2938,10 @@ msgstr "断开私有仓库的访问权限。"
 msgid "Disk almost full"
 msgstr "磁盘空间即将用尽"
 
+#: src/sidebar/toast/toaster.tsx
+msgid "Dismiss"
+msgstr "关闭"
+
 #: src/main/windows-title-bar.tsx
 #: src/settings/imports/index.tsx
 msgid "Documentation"
@@ -5255,6 +5259,11 @@ msgstr "本机"
 msgid "On Wayland, approve the shortcuts in your desktop's prompt. Use Control + Alt + Escape to cancel. On X11, press Escape to cancel. The target app must expose an editable accessibility field."
 msgstr "在 Wayland 上，请在桌面环境的提示中批准快捷键，按 Control + Alt + Escape 取消。在 X11 上，按 Escape 取消。目标应用必须提供可编辑的辅助功能输入框。"
 
+#: src/settings/ai/stt/model-icon.tsx
+#: src/settings/ai/stt/shared.tsx
+msgid "On-device"
+msgstr "本机模型"
+
 #: src/session/components/note-input/enhanced/streaming.tsx
 msgid "On-device models can take a few minutes to warm up before text appears."
 msgstr "本地模型可能需要几分钟预热，文字才会出现。"
@@ -6356,6 +6365,10 @@ msgstr "雷克雅未克"
 #: src/settings/dictation-shortcut.tsx
 msgid "Right Command"
 msgstr "右 Command"
+
+#: src/settings/general/app-settings.tsx
+msgid "Run again"
+msgstr "重新查看"
 
 #: src/settings/ai/shared/index.tsx
 #: src/settings/ai/stt/select.tsx
@@ -8590,6 +8603,10 @@ msgstr "正在等待在浏览器中完成授权。"
 msgid "Waiting for authorization in your browser…"
 msgstr "正在等待你在浏览器中授权…"
 
+#: src/settings/general/app-settings.tsx
+msgid "Walk through permissions, transcription, a test recording and AI assistant setup again."
+msgstr "重新走一遍权限、转写、试录和 AI 助手的设置引导。"
+
 #: src/settings/appearance/app-icon.tsx
 msgid "Walnut"
 msgstr "胡桃木"
@@ -8627,6 +8644,10 @@ msgstr "欢迎使用 Aplo"
 #: src/onboarding/welcome-note.ts
 msgid "Welcome to Aplo 👋"
 msgstr "欢迎使用 Aplo 👋"
+
+#: src/settings/general/app-settings.tsx
+msgid "Welcome tour"
+msgstr "首次引导"
 
 #: src/chat/components/body/empty.tsx
 msgid "What action items have come up so far in this meeting?"

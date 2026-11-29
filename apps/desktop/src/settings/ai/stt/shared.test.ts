@@ -1,4 +1,5 @@
-import { describe, expect, test } from "vitest";
+import { i18n } from "@lingui/core";
+import { afterEach, describe, expect, test } from "vitest";
 
 import {
   HIDDEN_LOCAL_STT_MODELS_ZH,
@@ -6,6 +7,8 @@ import {
   isLocalSttModelHidden,
   PROVIDERS,
 } from "./shared";
+
+import { messages as zhMessages } from "~/i18n/locales/zh/messages";
 
 describe("STT model deprecation", () => {
   test("only keeps deprecated models that have no replacement", () => {
@@ -115,5 +118,26 @@ describe("isLocalSttModelHidden", () => {
         "soniqo-parakeet-streaming",
       ),
     ).toBe(true);
+  });
+});
+
+describe("soniqo provider display name", () => {
+  afterEach(() => {
+    i18n.load("en", {});
+    i18n.activate("en");
+  });
+
+  test("keeps id as soniqo while localizing displayName to On-device / 本机模型", () => {
+    const provider = PROVIDERS.find((entry) => entry.id === "soniqo");
+    expect(provider).toBeDefined();
+    expect(provider?.id).toBe("soniqo");
+
+    i18n.load("en", {});
+    i18n.activate("en");
+    expect(provider?.displayName).toBe("On-device");
+
+    i18n.load("zh", zhMessages);
+    i18n.activate("zh");
+    expect(provider?.displayName).toBe("本机模型");
   });
 });

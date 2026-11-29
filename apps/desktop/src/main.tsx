@@ -14,7 +14,7 @@ import {
   getCurrentWebviewWindowLabel,
   init as initWindowsPlugin,
 } from "@anlg/plugin-windows";
-import { Toaster } from "@anlg/ui/components/ui/toast";
+import { LocalizedToaster } from "./sidebar/toast/toaster";
 import { useMountEffect } from "@anlg/ui/hooks/use-mount-effect";
 
 import { AITaskWindowSyncBridge } from "./ai/task-window-sync";
@@ -128,7 +128,7 @@ function ReadyApp() {
             {isMainWindow ? <TrayScheduleSync /> : null}
             {isMainWindow ? <TrayRecordingSync /> : null}
             {isMainWindow && !isAppStoreBuild() ? <UpdaterMeetingSync /> : null}
-            <Toaster position="bottom-right" theme={theme} />
+            <LocalizedToaster position="bottom-right" theme={theme} />
           </AppLockGate>
         </TaskSchedulerProvider>
       </AppI18nProvider>

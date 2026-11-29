@@ -6,7 +6,7 @@ import { platform } from "@tauri-apps/plugin-os";
 
 import { Button } from "@anlg/ui/components/ui/button";
 
-import { SettingSwitchRow } from "~/settings/setting-row";
+import { SettingRow, SettingSwitchRow } from "~/settings/setting-row";
 import { APP_UPDATES_ENABLED } from "~/shared/features";
 import { useTabs } from "~/store/zustand/tabs";
 
@@ -108,6 +108,28 @@ export function AppSettingsView({
             checked={showTrayIcon.value}
             onChange={showTrayIcon.onChange}
           />
+          <SettingRow
+            title={<Trans>Welcome tour</Trans>}
+            description={
+              <Trans>
+                Walk through permissions, transcription, a test recording and AI
+                assistant setup again.
+              </Trans>
+            }
+            controlWidth="content"
+          >
+            {(labelProps) => (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                aria-describedby={labelProps["aria-describedby"]}
+                onClick={() => openNew({ type: "onboarding" })}
+              >
+                <Trans>Run again</Trans>
+              </Button>
+            )}
+          </SettingRow>
         </div>
       </section>
     </div>

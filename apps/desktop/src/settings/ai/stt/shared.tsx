@@ -433,7 +433,9 @@ const _PROVIDERS = [
   {
     disabled: false,
     id: "soniqo",
-    displayName: "Soniqo",
+    get displayName() {
+      return t`On-device`;
+    },
     badge: "On device",
     baseUrl: "",
     builtIn: true,

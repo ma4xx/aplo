@@ -81,7 +81,7 @@ function getLocalModelIcon(model: string): ModelIconSpec | null {
   if (value.includes("soniqo")) {
     return {
       label: "S",
-      title: "Soniqo",
+      title: t`On-device`,
       className: "rounded-md border-blue-200 bg-blue-50 text-blue-700",
     };
   }

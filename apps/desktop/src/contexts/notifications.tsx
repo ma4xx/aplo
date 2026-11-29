@@ -49,8 +49,8 @@ const NotificationContext = createContext<NotificationState | null>(null);
 
 const MODEL_DISPLAY_NAMES: Partial<Record<LocalModel, string>> = {
   "apple-speech": "Apple Speech",
-  "soniqo-parakeet-streaming": "Soniqo Parakeet Streaming",
-  "soniqo-parakeet-batch": "Soniqo Parakeet Batch",
+  "soniqo-parakeet-streaming": "Parakeet Streaming",
+  "soniqo-parakeet-batch": "Parakeet Batch",
   "soniqo-omnilingual": "Omnilingual ASR",
   "soniqo-qwen3-small": "Qwen3 ASR 0.6B",
   "am-parakeet-v2": "Parakeet v2",

@@ -78,6 +78,7 @@ export type AppToasterProps = Readonly<{
   size?: AppToastSize;
   visibleToasts?: number;
   gap?: number;
+  dismissLabel?: ReactNode;
   className?: string;
   style?: CSSProperties;
 }>;
@@ -255,6 +256,7 @@ export function AppToaster({
   size = "default",
   visibleToasts = 4,
   gap = 8,
+  dismissLabel = "Dismiss",
   className,
   style,
 }: AppToasterProps) {
@@ -340,6 +342,7 @@ export function AppToaster({
               size={size}
               stackDepth={stackDepth}
               stacked={stacked}
+              dismissLabel={dismissLabel}
             />
           );
         })}
@@ -425,9 +428,16 @@ type AppToastProps = Readonly<{
   size: AppToastSize;
   stackDepth: number;
   stacked: boolean;
+  dismissLabel: ReactNode;
 }>;
 
-function AppToast({ toast, size, stackDepth, stacked }: AppToastProps) {
+function AppToast({
+  toast,
+  size,
+  stackDepth,
+  stacked,
+  dismissLabel,
+}: AppToastProps) {
   const compact = size === "compact";
   const squircleRef = useSquircleRef<HTMLDivElement>(undefined, {
     ...panelSquircle,
@@ -441,7 +451,7 @@ function AppToast({ toast, size, stackDepth, stacked }: AppToastProps) {
   const secondaryAction =
     toast.secondaryAction ??
     (toast.closeButton && toast.dismissible
-      ? { label: "Dismiss", onClick: () => {} }
+      ? { label: dismissLabel, onClick: () => {} }
       : undefined);
   const actions = [toast.action, secondaryAction].filter(
     (action): action is AppToastAction => action !== undefined,
