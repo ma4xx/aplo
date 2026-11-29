@@ -6,6 +6,7 @@ import { platform } from "@tauri-apps/plugin-os";
 
 import { Button } from "@anlg/ui/components/ui/button";
 
+import { resetOnboardingProgress } from "~/onboarding/progress";
 import { SettingRow, SettingSwitchRow } from "~/settings/setting-row";
 import { APP_UPDATES_ENABLED } from "~/shared/features";
 import { useTabs } from "~/store/zustand/tabs";
@@ -124,7 +125,10 @@ export function AppSettingsView({
                 variant="outline"
                 size="sm"
                 aria-describedby={labelProps["aria-describedby"]}
-                onClick={() => openNew({ type: "onboarding" })}
+                onClick={() => {
+                  resetOnboardingProgress();
+                  openNew({ type: "onboarding" });
+                }}
               >
                 <Trans>Run again</Trans>
               </Button>

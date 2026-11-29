@@ -2958,6 +2958,10 @@ msgstr "不保存"
 msgid "Done"
 msgstr "完成"
 
+#: src/onboarding/assistant.tsx
+msgid "Done, continue"
+msgstr "配置好了，继续"
+
 #: src/onboarding/transcription.tsx
 #: src/settings/ai/stt/local-stt-card.tsx
 #: src/settings/ai/stt/select.tsx
@@ -5741,6 +5745,7 @@ msgstr "正在准备搜索…"
 msgid "Preparing transcript..."
 msgstr "正在准备逐字稿..."
 
+#: src/onboarding/trial.tsx
 #: src/settings/dictation-shortcut.tsx
 msgid "Preparing…"
 msgstr "正在准备…"

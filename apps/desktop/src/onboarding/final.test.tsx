@@ -52,9 +52,11 @@ vi.mock("~/types/tauri.gen", () => ({
 }));
 
 import { FinalSection, finishOnboarding } from "./final";
+import { resetOnboardingProgress, useOnboardingProgress } from "./progress";
 
 beforeEach(() => {
   vi.clearAllMocks();
+  resetOnboardingProgress();
   mocks.analyticsEvent.mockResolvedValue(null);
   mocks.flushAutomaticRelaunch.mockResolvedValue(false);
   mocks.getOrCreateWelcomeSession.mockResolvedValue("welcome-session");
@@ -62,7 +64,10 @@ beforeEach(() => {
   mocks.stopSfx.mockResolvedValue(null);
 });
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  resetOnboardingProgress();
+});
 
 it("opens a blank note when welcome-note creation fails", async () => {
   const onContinue = vi.fn();
@@ -152,4 +157,22 @@ it("ignores concurrent finish attempts", async () => {
   });
   expect(mocks.getOrCreateWelcomeSession).toHaveBeenCalledTimes(1);
   expect(onContinue).toHaveBeenCalledTimes(1);
+});
+
+it("resets onboarding progress after finishing successfully", async () => {
+  useOnboardingProgress.setState({
+    currentStep: "final",
+    didSkipLogin: true,
+    assistantSettingsOpened: true,
+  });
+
+  const onContinue = vi.fn();
+  await finishOnboarding(onContinue);
+
+  expect(useOnboardingProgress.getState()).toMatchObject({
+    currentStep: null,
+    didSkipLogin: false,
+    assistantSettingsOpened: false,
+  });
+  expect(onContinue).toHaveBeenCalledWith("welcome-session");
 });

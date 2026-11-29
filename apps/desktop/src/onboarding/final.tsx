@@ -12,6 +12,7 @@ import {
   XLogo,
 } from "@anlg/ui/components/icons";
 
+import { resetOnboardingProgress } from "./progress";
 import { OnboardingButton } from "./shared";
 import {
   getOrCreateWelcomeSession,
@@ -157,6 +158,7 @@ export async function finishOnboarding(
     .event({ event: "onboarding_completed" })
     .catch(console.error);
   setPendingWelcomeSession(welcomeSessionId);
+  resetOnboardingProgress();
   if (await flushAutomaticRelaunch()) {
     return;
   }

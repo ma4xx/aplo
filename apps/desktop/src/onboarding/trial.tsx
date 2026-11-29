@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import {
   CheckCircle,
+  CircleNotch,
   Microphone,
   Square,
 } from "@anlg/ui/components/icons";
@@ -19,7 +20,7 @@ import { displayModelLabel } from "~/settings/ai/stt/shared";
 import { useConfigValues } from "~/shared/config";
 import { isConfiguredSttModel } from "~/stt/capabilities";
 import { useListener } from "~/stt/contexts";
-import { useStartListening } from "~/stt/useStartListening";
+import { useStartListeningState } from "~/stt/useStartListening";
 
 function extractLiveTranscriptText(
   liveCaptionText: string,
@@ -40,32 +41,49 @@ function extractLiveTranscriptText(
 function TrialRecorderBridge({
   sessionId,
   pendingStart,
+  active,
   onStartConsumed,
-  startRef,
+  onStartingChange,
 }: {
   sessionId: string;
   pendingStart: boolean;
+  active: boolean;
   onStartConsumed: () => void;
-  startRef: { current: (() => Promise<void>) | null };
+  onStartingChange: (starting: boolean) => void;
 }) {
-  const startListening = useStartListening(sessionId);
-  startRef.current = startListening;
+  const { connectionReady, startListening } = useStartListeningState(sessionId);
 
   useEffect(() => {
-    if (!pendingStart) {
+    if (!active || !pendingStart || !connectionReady) {
       return;
     }
     onStartConsumed();
-    void startListening();
-  }, [onStartConsumed, pendingStart, startListening]);
+    onStartingChange(true);
+    void Promise.resolve(startListening())
+      .catch((error) => {
+        console.error("[onboarding] failed to start trial recording:", error);
+      })
+      .finally(() => {
+        onStartingChange(false);
+      });
+  }, [
+    active,
+    connectionReady,
+    onStartConsumed,
+    onStartingChange,
+    pendingStart,
+    startListening,
+  ]);
 
   return null;
 }
 
 export function TrialSection({
+  active = true,
   onContinue,
   onSkip,
 }: {
+  active?: boolean;
   onContinue: () => void;
   onSkip: () => void;
 }) {
@@ -93,19 +111,34 @@ export function TrialSection({
   const [trialSessionId, setTrialSessionId] = useState<string | null>(null);
   const [pendingStart, setPendingStart] = useState(false);
   const [creatingSession, setCreatingSession] = useState(false);
+  const [startingRecording, setStartingRecording] = useState(false);
   const [detectedText, setDetectedText] = useState("");
   const [startError, setStartError] = useState<string | null>(null);
 
-  const startRef = useRef<(() => Promise<void>) | null>(null);
+  const startAttemptRef = useRef(0);
   const isRecordingThisTrial = Boolean(
     trialSessionId &&
       liveSessionId === trialSessionId &&
       (liveStatus === "active" || liveLoading),
   );
+  const isPreparing =
+    !isRecordingThisTrial &&
+    (creatingSession || pendingStart || startingRecording);
   const isRecordingRef = useRef(isRecordingThisTrial);
   isRecordingRef.current = isRecordingThisTrial;
   const stopRef = useRef(stop);
   stopRef.current = stop;
+
+  const cancelPendingStart = useCallback(() => {
+    startAttemptRef.current += 1;
+    setPendingStart(false);
+  }, []);
+
+  useEffect(() => {
+    if (!active) {
+      cancelPendingStart();
+    }
+  }, [active, cancelPendingStart]);
 
   useEffect(() => {
     if (!trialSessionId || liveSessionId !== trialSessionId) {
@@ -119,6 +152,7 @@ export function TrialSection({
 
   useEffect(() => {
     return () => {
+      startAttemptRef.current += 1;
       if (isRecordingRef.current) {
         stopRef.current();
       }
@@ -132,23 +166,35 @@ export function TrialSection({
   }, []);
 
   const handleStart = async () => {
-    if (creatingSession || isRecordingThisTrial) {
+    if (
+      creatingSession ||
+      pendingStart ||
+      startingRecording ||
+      isRecordingThisTrial
+    ) {
       return;
     }
 
     setStartError(null);
+    const attempt = ++startAttemptRef.current;
 
-    if (trialSessionId && startRef.current) {
-      await startRef.current();
+    if (trialSessionId) {
+      setPendingStart(true);
       return;
     }
 
     setCreatingSession(true);
     try {
       const sessionId = await createSession(t`Recording test`);
+      if (attempt !== startAttemptRef.current) {
+        return;
+      }
       setTrialSessionId(sessionId);
       setPendingStart(true);
     } catch (error) {
+      if (attempt !== startAttemptRef.current) {
+        return;
+      }
       console.error("[onboarding] failed to create trial session:", error);
       setStartError(t`Couldn't start recording. Please try again.`);
     } finally {
@@ -157,15 +203,18 @@ export function TrialSection({
   };
 
   const handleStop = () => {
+    cancelPendingStart();
     stop();
   };
 
   const handleNext = () => {
+    cancelPendingStart();
     stopIfRecording();
     onContinue();
   };
 
   const handleSkip = () => {
+    cancelPendingStart();
     stopIfRecording();
     onSkip();
   };
@@ -235,8 +284,9 @@ export function TrialSection({
         <TrialRecorderBridge
           sessionId={trialSessionId}
           pendingStart={pendingStart}
+          active={active}
           onStartConsumed={handleStartConsumed}
-          startRef={startRef}
+          onStartingChange={setStartingRecording}
         />
       ) : null}
 
@@ -288,12 +338,21 @@ export function TrialSection({
         ) : (
           <OnboardingButton
             variant={hasPassed ? "secondary" : "primary"}
-            disabled={creatingSession}
+            disabled={isPreparing}
             onClick={() => void handleStart()}
-            className="flex items-center gap-2"
+            className="flex items-center gap-2 disabled:cursor-wait disabled:opacity-70"
           >
-            <Microphone className="size-4" />
-            <Trans>Start recording</Trans>
+            {isPreparing ? (
+              <>
+                <CircleNotch className="size-4 animate-spin" />
+                <Trans>Preparing…</Trans>
+              </>
+            ) : (
+              <>
+                <Microphone className="size-4" />
+                <Trans>Start recording</Trans>
+              </>
+            )}
           </OnboardingButton>
         )}
 

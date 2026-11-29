@@ -11,26 +11,34 @@ vi.mock("~/store/zustand/tabs", () => ({
 }));
 
 import { AssistantSection } from "./assistant";
+import { resetOnboardingProgress } from "./progress";
 
 describe("AssistantSection", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    resetOnboardingProgress();
   });
 
-  afterEach(cleanup);
+  afterEach(() => {
+    cleanup();
+    resetOnboardingProgress();
+  });
 
-  it("opens Settings → Intelligence and advances when clicking Go to settings", () => {
+  it("opens Settings → Intelligence without advancing and shows Done, continue across remount", () => {
     const onContinue = vi.fn();
+    const onSkip = vi.fn();
     const onOpenSettings = vi.fn();
 
-    render(
+    const { unmount } = render(
       <AssistantSection
         onContinue={onContinue}
+        onSkip={onSkip}
         onOpenSettings={onOpenSettings}
       />,
     );
 
     expect(screen.getByText(/ChatGPT, Claude/i)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Done, continue" })).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Go to settings" }));
 
@@ -39,6 +47,22 @@ describe("AssistantSection", () => {
       state: { tab: "intelligence" },
     });
     expect(onOpenSettings).toHaveBeenCalledTimes(1);
+    expect(onContinue).not.toHaveBeenCalled();
+
+    expect(screen.getByRole("button", { name: "Done, continue" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Skip for now" })).toBeTruthy();
+
+    // Simulate returning to the onboarding tab after unmount/remount
+    unmount();
+    render(
+      <AssistantSection
+        onContinue={onContinue}
+        onSkip={onSkip}
+        onOpenSettings={onOpenSettings}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Done, continue" }));
     expect(onContinue).toHaveBeenCalledTimes(1);
   });
 

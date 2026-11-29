@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   createSession: vi.fn(),
   startListening: vi.fn(),
+  connectionReady: true,
   stop: vi.fn(),
   configValues: {
     current_stt_provider: "soniqo",
@@ -61,7 +62,10 @@ vi.mock("~/stt/contexts", () => ({
 }));
 
 vi.mock("~/stt/useStartListening", () => ({
-  useStartListening: vi.fn(() => mocks.startListening),
+  useStartListeningState: vi.fn(() => ({
+    connectionReady: mocks.connectionReady,
+    startListening: mocks.startListening,
+  })),
 }));
 
 import { TrialSection } from "./trial";
@@ -69,6 +73,7 @@ import { TrialSection } from "./trial";
 import { usePendingSttSelection } from "~/store/zustand/pending-stt-selection";
 
 function renderTrial(props?: {
+  active?: boolean;
   onContinue?: () => void;
   onSkip?: () => void;
 }) {
@@ -77,10 +82,11 @@ function renderTrial(props?: {
   });
   const onContinue = props?.onContinue ?? vi.fn();
   const onSkip = props?.onSkip ?? vi.fn();
+  const active = props?.active ?? true;
 
   const view = render(
     <QueryClientProvider client={queryClient}>
-      <TrialSection onContinue={onContinue} onSkip={onSkip} />
+      <TrialSection active={active} onContinue={onContinue} onSkip={onSkip} />
     </QueryClientProvider>,
   );
 
@@ -90,6 +96,7 @@ function renderTrial(props?: {
 describe("TrialSection", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.connectionReady = true;
     mocks.configValues = {
       current_stt_provider: "soniqo",
       current_stt_model: "soniqo-qwen3-small",
@@ -143,6 +150,100 @@ describe("TrialSection", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Skip" }));
     expect(onSkip).toHaveBeenCalledTimes(1);
+  });
+
+  it("waits for connectionReady before calling startListening and shows Preparing… meanwhile", async () => {
+    mocks.connectionReady = false;
+    const { rerender, queryClient, onContinue, onSkip } = renderTrial();
+
+    fireEvent.click(screen.getByRole("button", { name: "Start recording" }));
+
+    await waitFor(() => {
+      expect(mocks.createSession).toHaveBeenCalledWith("Recording test");
+    });
+
+    const preparingButton = screen.getByRole("button", {
+      name: "Preparing…",
+    }) as HTMLButtonElement;
+    expect(preparingButton.disabled).toBe(true);
+    expect(screen.queryByText(/Listening…/i)).toBeNull();
+    expect(mocks.startListening).not.toHaveBeenCalled();
+
+    mocks.connectionReady = true;
+    rerender(
+      <QueryClientProvider client={queryClient}>
+        <TrialSection active onContinue={onContinue} onSkip={onSkip} />
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(mocks.startListening).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it("cancels pending start when leaving before connectionReady becomes true", async () => {
+    mocks.connectionReady = false;
+    const { rerender, queryClient, onContinue, onSkip } = renderTrial();
+
+    fireEvent.click(screen.getByRole("button", { name: "Start recording" }));
+
+    await waitFor(() => {
+      expect(mocks.createSession).toHaveBeenCalledTimes(1);
+    });
+    expect(screen.getByRole("button", { name: "Preparing…" })).toBeTruthy();
+    expect(mocks.startListening).not.toHaveBeenCalled();
+
+    rerender(
+      <QueryClientProvider client={queryClient}>
+        <TrialSection active={false} onContinue={onContinue} onSkip={onSkip} />
+      </QueryClientProvider>,
+    );
+
+    mocks.connectionReady = true;
+    rerender(
+      <QueryClientProvider client={queryClient}>
+        <TrialSection active={false} onContinue={onContinue} onSkip={onSkip} />
+      </QueryClientProvider>,
+    );
+
+    expect(mocks.startListening).not.toHaveBeenCalled();
+  });
+
+  it("waits for connectionReady again on a subsequent start click with an existing trial session", async () => {
+    const { rerender, queryClient, onContinue, onSkip } = renderTrial();
+
+    fireEvent.click(screen.getByRole("button", { name: "Start recording" }));
+
+    await waitFor(() => {
+      expect(mocks.startListening).toHaveBeenCalledTimes(1);
+    });
+
+    mocks.connectionReady = false;
+    rerender(
+      <QueryClientProvider client={queryClient}>
+        <TrialSection active onContinue={onContinue} onSkip={onSkip} />
+      </QueryClientProvider>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Start recording" }));
+
+    expect(
+      (screen.getByRole("button", { name: "Preparing…" }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
+    expect(mocks.createSession).toHaveBeenCalledTimes(1);
+    expect(mocks.startListening).toHaveBeenCalledTimes(1);
+
+    mocks.connectionReady = true;
+    rerender(
+      <QueryClientProvider client={queryClient}>
+        <TrialSection active onContinue={onContinue} onSkip={onSkip} />
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(mocks.startListening).toHaveBeenCalledTimes(2);
+    });
   });
 
   it("passes only after transcript text appears, supports stopping, and stops on Next while recording", async () => {

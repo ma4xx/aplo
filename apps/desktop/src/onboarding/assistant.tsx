@@ -1,5 +1,6 @@
 import { Trans } from "@lingui/react/macro";
 
+import { useOnboardingProgress } from "./progress";
 import { OnboardingButton } from "./shared";
 
 import { useTabs } from "~/store/zustand/tabs";
@@ -14,11 +15,17 @@ export function AssistantSection({
   onOpenSettings?: () => void;
 }) {
   const openNew = useTabs((state) => state.openNew);
+  const assistantSettingsOpened = useOnboardingProgress(
+    (state) => state.assistantSettingsOpened,
+  );
+  const markAssistantSettingsOpened = useOnboardingProgress(
+    (state) => state.markAssistantSettingsOpened,
+  );
 
   const handleOpenSettings = () => {
+    markAssistantSettingsOpened();
     openNew({ type: "settings", state: { tab: "intelligence" } });
     onOpenSettings?.();
-    onContinue();
   };
 
   return (
@@ -31,9 +38,20 @@ export function AssistantSection({
         </Trans>
       </p>
       <div className="flex flex-wrap items-center gap-2">
-        <OnboardingButton onClick={handleOpenSettings}>
-          <Trans>Go to settings</Trans>
-        </OnboardingButton>
+        {assistantSettingsOpened ? (
+          <>
+            <OnboardingButton onClick={onContinue}>
+              <Trans>Done, continue</Trans>
+            </OnboardingButton>
+            <OnboardingButton variant="secondary" onClick={handleOpenSettings}>
+              <Trans>Go to settings</Trans>
+            </OnboardingButton>
+          </>
+        ) : (
+          <OnboardingButton onClick={handleOpenSettings}>
+            <Trans>Go to settings</Trans>
+          </OnboardingButton>
+        )}
         {onSkip ? (
           <OnboardingButton variant="secondary" onClick={onSkip}>
             <Trans>Skip for now</Trans>

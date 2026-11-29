@@ -27,6 +27,10 @@ vi.mock("@tauri-apps/api/app", () => ({
 
 import { AppSettingsView } from "./app-settings";
 
+import {
+  resetOnboardingProgress,
+  useOnboardingProgress,
+} from "~/onboarding/progress";
 import { useTabs } from "~/store/zustand/tabs";
 
 function setting(value = true) {
@@ -59,6 +63,7 @@ function renderAppSettings({
 describe("AppSettingsView", () => {
   afterEach(() => {
     cleanup();
+    resetOnboardingProgress();
     useTabs.setState({ tabs: [], currentTab: null });
     mocks.platform.mockReturnValue("macos");
   });
@@ -103,7 +108,12 @@ describe("AppSettingsView", () => {
     ).toBeNull();
   });
 
-  it("opens the onboarding tab when Run again is clicked", () => {
+  it("resets onboarding progress and opens the onboarding tab when Run again is clicked", () => {
+    useOnboardingProgress.setState({
+      currentStep: "assistant",
+      didSkipLogin: true,
+      assistantSettingsOpened: true,
+    });
     const openNewSpy = vi.spyOn(useTabs.getState(), "openNew");
     renderAppSettings();
 
@@ -116,6 +126,11 @@ describe("AppSettingsView", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Run again" }));
 
+    expect(useOnboardingProgress.getState()).toMatchObject({
+      currentStep: null,
+      didSkipLogin: false,
+      assistantSettingsOpened: false,
+    });
     expect(openNewSpy).toHaveBeenCalledWith({ type: "onboarding" });
     expect(useTabs.getState().currentTab).toMatchObject({
       type: "onboarding",

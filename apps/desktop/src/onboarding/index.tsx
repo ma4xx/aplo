@@ -28,6 +28,7 @@ import {
 import { FinalDescription, FinalSection, finishOnboarding } from "./final";
 import { ImportSection } from "./imports";
 import { PermissionsSection } from "./permissions";
+import { resetOnboardingProgress, useOnboardingProgress } from "./progress";
 import { OnboardingSection } from "./shared";
 import { TranscriptionSection } from "./transcription";
 import { TrialSection } from "./trial";
@@ -143,8 +144,13 @@ function OnboardingScreenContent({
   const queryClient = useQueryClient();
   const auth = useAuth();
   const [isMuted, setIsMuted] = useState(false);
-  const [currentStep, setCurrentStep] = useState(getInitialStep);
-  const [didSkipLogin, setDidSkipLogin] = useState(false);
+  const storedStep = useOnboardingProgress((state) => state.currentStep);
+  const setCurrentStep = useOnboardingProgress((state) => state.setCurrentStep);
+  const didSkipLogin = useOnboardingProgress((state) => state.didSkipLogin);
+  const setDidSkipLogin = useOnboardingProgress(
+    (state) => state.setDidSkipLogin,
+  );
+  const currentStep = storedStep ?? getInitialStep();
   const onboardingVideoRef = useRef<HTMLVideoElement>(null);
   const currentPlatform = platform();
 
@@ -166,7 +172,12 @@ function OnboardingScreenContent({
     });
     const next = getNextStep(currentStep);
     if (next) setCurrentStep(next);
-  }, [currentPlatform, currentStep, stopRecordingWhenLeavingTrial]);
+  }, [
+    currentPlatform,
+    currentStep,
+    setCurrentStep,
+    stopRecordingWhenLeavingTrial,
+  ]);
 
   const skipCurrentStep = useCallback(() => {
     stopRecordingWhenLeavingTrial();
@@ -176,18 +187,23 @@ function OnboardingScreenContent({
     });
     const next = getNextStep(currentStep);
     if (next) setCurrentStep(next);
-  }, [currentPlatform, currentStep, stopRecordingWhenLeavingTrial]);
+  }, [
+    currentPlatform,
+    currentStep,
+    setCurrentStep,
+    stopRecordingWhenLeavingTrial,
+  ]);
 
   const goBack = useCallback(() => {
     stopRecordingWhenLeavingTrial();
     const prev = getPrevStep(currentStep);
     if (prev) setCurrentStep(prev);
-  }, [currentStep, stopRecordingWhenLeavingTrial]);
+  }, [currentStep, setCurrentStep, stopRecordingWhenLeavingTrial]);
 
   const handleCalendarSignIn = useCallback(() => {
     setCurrentStep("login");
     void auth.signIn();
-  }, [auth]);
+  }, [auth, setCurrentStep]);
 
   useEffect(() => {
     trackAnalyticsEvent("onboarding_step_viewed", {
@@ -215,6 +231,7 @@ function OnboardingScreenContent({
 
   const handleFinish = useCallback(
     (sessionId: string) => {
+      resetOnboardingProgress();
       trackAnalyticsEvent("onboarding_step_completed", {
         step: "final",
         platform: currentPlatform,
@@ -368,7 +385,11 @@ function OnboardingScreenContent({
             onNext={goNext}
             onSkip={skipCurrentStep}
           >
-            <TrialSection onContinue={goNext} onSkip={skipCurrentStep} />
+            <TrialSection
+              active={currentStep === "trial"}
+              onContinue={goNext}
+              onSkip={skipCurrentStep}
+            />
           </OnboardingSection>
 
           <OnboardingSection
