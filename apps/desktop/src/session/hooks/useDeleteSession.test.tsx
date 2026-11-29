@@ -37,6 +37,9 @@ const mocks = vi.hoisted(() => {
     openCurrent: vi.fn(),
     openTabs: [] as Array<{ type: string; id: string }>,
     listenerGetState: vi.fn(),
+    listenerSubscribe: vi.fn<
+      (listener: (state: { live: Record<string, unknown> }) => void) => () => void
+    >(),
     listenerStop: vi.fn(),
     listen: vi.fn(),
     loadManagedSharedNoteForSession: vi.fn(),
@@ -105,6 +108,7 @@ vi.mock("~/shared-notes/cache", () => ({
 vi.mock("~/store/zustand/listener/instance", () => ({
   listenerStore: {
     getState: mocks.listenerGetState,
+    subscribe: mocks.listenerSubscribe,
   },
 }));
 
@@ -167,6 +171,7 @@ describe("useDeleteSession", () => {
       },
       stop: mocks.listenerStop,
     });
+    mocks.listenerSubscribe.mockReturnValue(vi.fn());
     mocks.listen.mockResolvedValue(vi.fn());
   });
 
@@ -554,5 +559,90 @@ describe("useDeleteSession", () => {
       "session-1",
     );
     expect(mocks.softDeleteSession).not.toHaveBeenCalled();
+  });
+
+  it("silently deletes without undo toast and waits for capture finalization before deleting the session folder", async () => {
+    let listenerState = {
+      live: {
+        sessionId: "session-1" as string | null,
+        status: "active" as "inactive" | "active" | "finalizing",
+        loading: false,
+        finalizingBySession: {} as Record<string, unknown>,
+        postStopProcessingBySession: {} as Record<string, boolean>,
+      },
+      stop: mocks.listenerStop,
+    };
+    const subscribers = new Set<(state: typeof listenerState) => void>();
+    mocks.listenerGetState.mockImplementation(() => listenerState);
+    mocks.listenerSubscribe.mockImplementation((cb) => {
+      subscribers.add(cb);
+      return () => subscribers.delete(cb);
+    });
+    mocks.listenerStop.mockImplementation(() => {
+      listenerState = {
+        ...listenerState,
+        live: {
+          ...listenerState.live,
+          status: "finalizing",
+          loading: true,
+        },
+      };
+    });
+
+    const { result } = renderHook(() => useDeleteSession());
+
+    act(() => {
+      result.current("session-1", { silent: true });
+    });
+
+    await waitFor(() => {
+      expect(mocks.softDeleteSession).toHaveBeenCalledWith(
+        "session-1",
+        expect.any(String),
+      );
+    });
+    expect(mocks.listenerStop).toHaveBeenCalledTimes(1);
+    expect(mocks.addDeletion).not.toHaveBeenCalled();
+    expect(mocks.emitTo).not.toHaveBeenCalled();
+    expect(mocks.finalizeSessionDeletion).not.toHaveBeenCalled();
+
+    listenerState = {
+      ...listenerState,
+      live: {
+        ...listenerState.live,
+        sessionId: null,
+        status: "inactive",
+        loading: false,
+      },
+    };
+    subscribers.forEach((cb) => cb(listenerState));
+
+    await waitFor(() => {
+      expect(mocks.finalizeSessionDeletion).toHaveBeenCalledWith("session-1");
+    });
+    expect(mocks.toastError).not.toHaveBeenCalled();
+  });
+
+  it("logs and suppresses error toast on silent deletion failure", async () => {
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => undefined);
+    mocks.softDeleteSession.mockRejectedValue(new Error("db locked"));
+    const { result } = renderHook(() => useDeleteSession());
+
+    act(() => {
+      result.current("session-1", { silent: true });
+    });
+
+    await waitFor(() => {
+      expect(consoleError).toHaveBeenCalledWith(
+        "[delete-session] failed to finish deletion",
+        expect.any(Error),
+      );
+    });
+    expect(mocks.addDeletion).not.toHaveBeenCalled();
+    expect(mocks.toastError).not.toHaveBeenCalled();
+    expect(mocks.finalizeSessionDeletion).not.toHaveBeenCalled();
+    consoleError.mockRestore();
   });
 });

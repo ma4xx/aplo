@@ -13,6 +13,7 @@ import {
   deleteSessionShareBySession,
   ShareManagementError,
 } from "~/session-sharing/client";
+import { enqueueSessionAudioOperation } from "~/session/audio-operations";
 import { trackPendingSoftDelete } from "~/session/pending-soft-deletes";
 import { finalizeSessionDeletion, softDeleteSession } from "~/session/queries";
 import {
@@ -130,6 +131,55 @@ function isSessionDeletedForUndoPayload(
   );
 }
 
+const CAPTURE_IDLE_WAIT_TIMEOUT_MS = 10_000;
+
+function isSessionCaptureBusy(
+  live: ReturnType<typeof listenerStore.getState>["live"] | undefined,
+  sessionId: string,
+): boolean {
+  if (!live) return false;
+  return (
+    (live.sessionId === sessionId &&
+      (live.status === "active" ||
+        live.status === "finalizing" ||
+        live.loading)) ||
+    Boolean(live.finalizingBySession?.[sessionId]) ||
+    Boolean(live.postStopProcessingBySession?.[sessionId])
+  );
+}
+
+function waitForSessionCaptureIdle(
+  sessionId: string,
+  timeoutMs = CAPTURE_IDLE_WAIT_TIMEOUT_MS,
+): Promise<void> {
+  if (!isSessionCaptureBusy(listenerStore.getState().live, sessionId)) {
+    return Promise.resolve();
+  }
+  if (typeof listenerStore.subscribe !== "function") {
+    return Promise.resolve();
+  }
+
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      unsubscribe();
+      resolve();
+    };
+    const unsubscribe = listenerStore.subscribe((state) => {
+      if (!isSessionCaptureBusy(state.live, sessionId)) {
+        finish();
+      }
+    });
+    const timer = setTimeout(finish, timeoutMs);
+    if (!isSessionCaptureBusy(listenerStore.getState().live, sessionId)) {
+      finish();
+    }
+  });
+}
+
 export function useDeleteSession() {
   const invalidateResource = useTabs((state) => state.invalidateResource);
   const addDeletion = useUndoDelete((state) => state.addDeletion);
@@ -143,9 +193,10 @@ export function useDeleteSession() {
         trackingId?: string | null;
         batchId?: string;
         title?: string;
+        silent?: boolean;
       },
     ) => {
-      const { trackingId, batchId, title } = options ?? {};
+      const { trackingId, batchId, title, silent = false } = options ?? {};
       // A repeat delete would replace the pending tombstone and its finalize
       // callback, then no-op in softDeleteSession and clear the undo toast —
       // leaving the note soft-deleted with no undo and no share cleanup.
@@ -184,7 +235,7 @@ export function useDeleteSession() {
         }
       };
 
-      if (isMainWindow) {
+      if (isMainWindow && !silent) {
         // Finalize gates on the commit so a failed or no-op delete never
         // removes the session folder or revokes the shared link. It returns
         // its promise so app exit can await the share revocation.
@@ -214,12 +265,18 @@ export function useDeleteSession() {
           const deletedData = await commit;
           if (!deletedData) {
             // The session was already deleted; drop the optimistic toast.
-            if (isMainWindow) clearOptimisticDeletion();
+            if (isMainWindow && !silent) clearOptimisticDeletion();
             return;
           }
           didDelete = true;
 
-          if (!isMainWindow) {
+          if (silent) {
+            await waitForSessionCaptureIdle(sessionId);
+            await enqueueSessionAudioOperation(sessionId, () =>
+              finalizeSessionDeletion(sessionId),
+            );
+            deleteCloudApiSnapshotBestEffort(sessionId);
+          } else if (!isMainWindow) {
             await emitTo("main", SESSION_DELETED_FOR_UNDO_EVENT, {
               sessionId,
               data: deletedData,
@@ -228,22 +285,26 @@ export function useDeleteSession() {
         } catch (error) {
           console.error("[delete-session] failed to finish deletion", error);
           if (!didDelete) {
-            if (isMainWindow) clearOptimisticDeletion();
+            if (isMainWindow && !silent) clearOptimisticDeletion();
             // Only undo the optimistic ignore; a pre-existing ignore must
             // survive a failed delete.
             if (trackingId && !wasIgnored) unignoreEvent(trackingId);
-            if (hadOpenTab) {
+            if (hadOpenTab && !silent) {
               useTabs
                 .getState()
                 .openCurrent({ type: "sessions", id: sessionId });
             }
-            toast.error(t`Could not delete this note. Please try again.`);
+            if (!silent) {
+              toast.error(t`Could not delete this note. Please try again.`);
+            }
           } else {
             // The delete committed but main never learned about it, so its
             // finalize-time cleanup will not run. Finalize here — losing the
             // undo window beats leaving the shared link live forever.
             void finalizeSessionDeletion(sessionId);
-            void revokeManagedShareBestEffort(sessionId);
+            if (!silent) {
+              void revokeManagedShareBestEffort(sessionId);
+            }
             deleteCloudApiSnapshotBestEffort(sessionId);
           }
         } finally {

@@ -152,12 +152,14 @@ function OnboardingScreenContent({
   );
   const currentStep = storedStep ?? getInitialStep();
   const onboardingVideoRef = useRef<HTMLVideoElement>(null);
+  const leaveTrialRef = useRef<(() => void) | null>(null);
   const currentPlatform = platform();
 
   const stopRecordingWhenLeavingTrial = useCallback(() => {
     if (currentStep !== "trial") {
       return;
     }
+    leaveTrialRef.current?.();
     const { live, stop } = listenerStore.getState();
     if (live.status === "active" || live.loading) {
       stop();
@@ -231,6 +233,7 @@ function OnboardingScreenContent({
 
   const handleFinish = useCallback(
     (sessionId: string) => {
+      leaveTrialRef.current?.();
       resetOnboardingProgress();
       trackAnalyticsEvent("onboarding_step_completed", {
         step: "final",
@@ -387,6 +390,7 @@ function OnboardingScreenContent({
           >
             <TrialSection
               active={currentStep === "trial"}
+              cleanupRef={leaveTrialRef}
               onContinue={goNext}
               onSkip={skipCurrentStep}
             />

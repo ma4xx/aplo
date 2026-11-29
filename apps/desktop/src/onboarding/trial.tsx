@@ -1,5 +1,5 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type MutableRefObject, useCallback, useEffect, useRef, useState } from "react";
 
 import {
   CheckCircle,
@@ -10,6 +10,7 @@ import {
 
 import { OnboardingButton } from "./shared";
 
+import { useDeleteSession } from "~/session/hooks/useDeleteSession";
 import { createSession } from "~/session/queries";
 import {
   QWEN3_SMALL_SIZE_BYTES,
@@ -80,10 +81,12 @@ function TrialRecorderBridge({
 
 export function TrialSection({
   active = true,
+  cleanupRef,
   onContinue,
   onSkip,
 }: {
   active?: boolean;
+  cleanupRef?: MutableRefObject<(() => void) | null>;
   onContinue: () => void;
   onSkip: () => void;
 }) {
@@ -107,6 +110,7 @@ export function TrialSection({
   const liveCaptionText = useListener((state) => state.liveCaptionText);
   const liveSegments = useListener((state) => state.liveSegments);
   const stop = useListener((state) => state.stop);
+  const deleteSession = useDeleteSession();
 
   const [trialSessionId, setTrialSessionId] = useState<string | null>(null);
   const [pendingStart, setPendingStart] = useState(false);
@@ -116,6 +120,7 @@ export function TrialSection({
   const [startError, setStartError] = useState<string | null>(null);
 
   const startAttemptRef = useRef(0);
+  const trialSessionIdRef = useRef<string | null>(null);
   const isRecordingThisTrial = Boolean(
     trialSessionId &&
       liveSessionId === trialSessionId &&
@@ -128,17 +133,67 @@ export function TrialSection({
   isRecordingRef.current = isRecordingThisTrial;
   const stopRef = useRef(stop);
   stopRef.current = stop;
+  const deleteSessionRef = useRef(deleteSession);
+  deleteSessionRef.current = deleteSession;
 
   const cancelPendingStart = useCallback(() => {
     startAttemptRef.current += 1;
     setPendingStart(false);
   }, []);
 
+  const stopIfRecording = useCallback(() => {
+    if (isRecordingRef.current) {
+      stopRef.current();
+    }
+  }, []);
+
+  const deleteCreatedSession = useCallback((sessionId: string) => {
+    try {
+      const result = deleteSessionRef.current(sessionId, { silent: true });
+      void Promise.resolve(result).catch((error) => {
+        console.error("[onboarding] failed to delete trial session:", error);
+      });
+    } catch (error) {
+      console.error("[onboarding] failed to delete trial session:", error);
+    }
+  }, []);
+
+  const cleanupTrialSession = useCallback(() => {
+    stopIfRecording();
+    setStartingRecording(false);
+    const sessionId = trialSessionIdRef.current;
+    if (!sessionId) {
+      return;
+    }
+    trialSessionIdRef.current = null;
+    setTrialSessionId(null);
+    setDetectedText("");
+    setStartError(null);
+    deleteCreatedSession(sessionId);
+  }, [deleteCreatedSession, stopIfRecording]);
+
+  const leaveTrialStep = useCallback(() => {
+    cancelPendingStart();
+    cleanupTrialSession();
+  }, [cancelPendingStart, cleanupTrialSession]);
+
+  useEffect(() => {
+    if (!cleanupRef) {
+      return;
+    }
+    cleanupRef.current = leaveTrialStep;
+    return () => {
+      if (cleanupRef.current === leaveTrialStep) {
+        cleanupRef.current = null;
+      }
+    };
+  }, [cleanupRef, leaveTrialStep]);
+
   useEffect(() => {
     if (!active) {
-      cancelPendingStart();
+      leaveTrialStep();
     }
-  }, [active, cancelPendingStart]);
+  }, [active, leaveTrialStep]);
 
   useEffect(() => {
     if (!trialSessionId || liveSessionId !== trialSessionId) {
@@ -153,17 +208,14 @@ export function TrialSection({
   useEffect(() => {
     return () => {
       startAttemptRef.current += 1;
-      if (isRecordingRef.current) {
-        stopRef.current();
+      stopIfRecording();
+      const sessionId = trialSessionIdRef.current;
+      if (sessionId) {
+        trialSessionIdRef.current = null;
+        deleteCreatedSession(sessionId);
       }
     };
-  }, []);
-
-  const stopIfRecording = useCallback(() => {
-    if (isRecordingRef.current) {
-      stopRef.current();
-    }
-  }, []);
+  }, [deleteCreatedSession, stopIfRecording]);
 
   const handleStart = async () => {
     if (
@@ -178,7 +230,7 @@ export function TrialSection({
     setStartError(null);
     const attempt = ++startAttemptRef.current;
 
-    if (trialSessionId) {
+    if (trialSessionIdRef.current) {
       setPendingStart(true);
       return;
     }
@@ -187,8 +239,10 @@ export function TrialSection({
     try {
       const sessionId = await createSession(t`Recording test`);
       if (attempt !== startAttemptRef.current) {
+        deleteCreatedSession(sessionId);
         return;
       }
+      trialSessionIdRef.current = sessionId;
       setTrialSessionId(sessionId);
       setPendingStart(true);
     } catch (error) {
@@ -209,13 +263,13 @@ export function TrialSection({
 
   const handleNext = () => {
     cancelPendingStart();
-    stopIfRecording();
+    cleanupTrialSession();
     onContinue();
   };
 
   const handleSkip = () => {
     cancelPendingStart();
-    stopIfRecording();
+    cleanupTrialSession();
     onSkip();
   };
 

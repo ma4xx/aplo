@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   openNew: vi.fn(),
   openCurrent: vi.fn(),
   createSession: vi.fn(),
+  deleteSession: vi.fn(),
   startListening: vi.fn(),
   connectionReady: false,
   stop: vi.fn(),
@@ -60,6 +61,10 @@ vi.mock("~/contexts/notifications", () => ({
     activeDownloads: [],
     markDownloadCancelled: vi.fn(),
   }),
+}));
+
+vi.mock("~/session/hooks/useDeleteSession", () => ({
+  useDeleteSession: () => mocks.deleteSession,
 }));
 
 vi.mock("~/session/queries", () => ({
@@ -245,6 +250,9 @@ describe("Onboarding progress and flows", () => {
     fireEvent.click(screen.getByRole("button", { name: "Skip" }));
 
     expect(useOnboardingProgress.getState().currentStep).toBe("assistant");
+    expect(mocks.deleteSession).toHaveBeenCalledWith("trial-session-1", {
+      silent: true,
+    });
 
     mocks.connectionReady = true;
     rerender(
